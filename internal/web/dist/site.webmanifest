@@ -1,0 +1,12 @@
+{
+  "name": "Lyra · 家庭音乐库",
+  "short_name": "Lyra",
+  "description": "安静、好看、懂克制的家庭音乐库。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F5F7",
+  "theme_color": "#C94324",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

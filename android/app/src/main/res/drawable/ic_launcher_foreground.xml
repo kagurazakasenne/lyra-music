@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lyra icon foreground: a vinyl record with a coral label, drawn inside the
+     adaptive-icon safe zone (66dp circle) so every launcher mask keeps it intact. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- outer halo -->
+    <path
+        android:pathData="M54,54m-30.5,0a30.5,30.5 0,1 1,61 0a30.5,30.5 0,1 1,-61 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.30"
+        android:strokeWidth="1.6" />
+
+    <!-- disc -->
+    <path
+        android:pathData="M54,54m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"
+        android:fillColor="#FFFFFF" />
+
+    <!-- grooves -->
+    <path
+        android:pathData="M54,54m-20.5,0a20.5,20.5 0,1 1,41 0a20.5,20.5 0,1 1,-41 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#E8552F"
+        android:strokeAlpha="0.16"
+        android:strokeWidth="1.2" />
+    <path
+        android:pathData="M54,54m-17.5,0a17.5,17.5 0,1 1,35 0a17.5,17.5 0,1 1,-35 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#E8552F"
+        android:strokeAlpha="0.12"
+        android:strokeWidth="1.1" />
+    <path
+        android:pathData="M54,54m-14.5,0a14.5,14.5 0,1 1,29 0a14.5,14.5 0,1 1,-29 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#E8552F"
+        android:strokeAlpha="0.10"
+        android:strokeWidth="1.1" />
+
+    <!-- label -->
+    <path android:pathData="M54,54m-9.2,0a9.2,9.2 0,1 1,18.4 0a9.2,9.2 0,1 1,-18.4 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="46"
+                android:startY="46"
+                android:endX="62"
+                android:endY="63"
+                android:startColor="#FFB39C"
+                android:centerColor="#E8552F"
+                android:endColor="#C23E1F" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M54,54m-9.2,0a9.2,9.2 0,1 1,18.4 0a9.2,9.2 0,1 1,-18.4 0"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.45"
+        android:strokeWidth="0.8" />
+
+    <!-- spindle hole -->
+    <path
+        android:pathData="M54,54m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0"
+        android:fillColor="#FFFFFF" />
+</vector>

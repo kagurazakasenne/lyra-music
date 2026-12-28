@@ -1,0 +1,243 @@
+package com.lyra.music
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import com.lyra.music.core.ApiException
+import com.lyra.music.core.AppPrefs
+import com.lyra.music.core.LyraApi
+import com.lyra.music.core.NetworkException
+import com.lyra.music.core.OfflineStore
+import com.lyra.music.core.SecureStore
+import com.lyra.music.core.TlsPinException
+import com.lyra.music.core.User
+import com.lyra.music.player.PlayerController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface SessionState {
+    data object Loading : SessionState
+    /** Not signed in. [api] is set when a trusted server is already configured. */
+    data class LoggedOut(val api: LyraApi? = null, val notice: String? = null) : SessionState
+    data class LoggedIn(val api: LyraApi, val user: User, val player: PlayerController) : SessionState
+}
+
+/**
+ * Application-wide singletons and session state. Everything here is created
+ * once per process; screens observe the flows and call the methods.
+ */
+class AppContainer(context: Context) {
+
+    private val appContext = context.applicationContext
+    val prefs = AppPrefs(appContext)
+    val secure = SecureStore(appContext)
+    val offline = OfflineStore(appContext, secure)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _session = MutableStateFlow<SessionState>(SessionState.Loading)
+    val session: StateFlow<SessionState> = _session.asStateFlow()
+
+    private val _favorites = MutableStateFlow<Set<Long>>(emptySet())
+    val favorites: StateFlow<Set<Long>> = _favorites.asStateFlow()
+
+    /** Incremented whenever recent plays / favorites / offline files change. */
+    private val _dataVersion = MutableStateFlow(0)
+    val dataVersion: StateFlow<Int> = _dataVersion.asStateFlow()
+
+    /** Incremented when the library structure changes (scan finished, roots saved). */
+    private val _libraryVersion = MutableStateFlow(0)
+    val libraryVersion: StateFlow<Int> = _libraryVersion.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(prefs.themeMode)
+    val themeMode: StateFlow<Int> = _themeMode.asStateFlow()
+
+    private val _wifiOnly = MutableStateFlow(prefs.wifiOnlyDownloads)
+    val wifiOnly: StateFlow<Boolean> = _wifiOnly.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    val currentPlayer: PlayerController?
+        get() = (_session.value as? SessionState.LoggedIn)?.player
+
+    private var bootstrapped = false
+    private var playerInstance: PlayerController? = null
+    @Volatile
+    private var activeApi: LyraApi? = null
+
+    fun toast(message: String) {
+        _messages.tryEmit(message)
+    }
+
+    fun bumpData() {
+        _dataVersion.update { it + 1 }
+    }
+
+    fun bumpLibrary() {
+        _libraryVersion.update { it + 1 }
+    }
+
+    fun setThemeMode(mode: Int) {
+        prefs.themeMode = mode
+        _themeMode.value = mode
+    }
+
+    fun setWifiOnly(on: Boolean) {
+        prefs.wifiOnlyDownloads = on
+        _wifiOnly.value = on
+    }
+
+    /** Restores a saved session on cold start. */
+    fun bootstrap() {
+        if (bootstrapped) return
+        bootstrapped = true
+        val cfg = prefs.server()
+        if (cfg == null) {
+            _session.value = SessionState.LoggedOut()
+            return
+        }
+        scope.launch {
+            val api = LyraApi(cfg, secure)
+            api.onUnauthorized = { scope.launch { sessionExpired(api) } }
+            try {
+                val st = api.authStatus()
+                val user = st.user
+                if (st.authenticated && user != null) {
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { onLoggedIn(api, user) }
+                } else {
+                    _session.value = SessionState.LoggedOut(api)
+                }
+            } catch (e: TlsPinException) {
+                _session.value = SessionState.LoggedOut(null, "服务器证书指纹已变更，请重新登录并核对指纹")
+            } catch (e: Exception) {
+                // Server unreachable right now: keep the saved server so the login screen can retry.
+                _session.value = SessionState.LoggedOut(api)
+            }
+        }
+    }
+
+    /** Called after a successful login on a pinned API client. */
+    fun onLoggedIn(api: LyraApi, user: User) {
+        activeApi = api
+        // One ExoPlayer for the whole process: reused across logout/login so the
+        // MediaSessionService never holds a released player.
+        val player = playerInstance ?: PlayerController(appContext, offline) { activeApi }.also {
+            it.onTrackStarted = { id -> onTrackStarted(id) }
+            playerInstance = it
+        }
+        (appContext as? LyraApp)?.installImageLoader(api)
+        _session.value = SessionState.LoggedIn(api, user, player)
+        scope.launch {
+            try {
+                _favorites.value = api.favoriteIds().ids.toSet()
+            } catch (_: Exception) {
+                _favorites.value = emptySet()
+            }
+            bumpData()
+            bumpLibrary()
+        }
+    }
+
+    private fun onTrackStarted(trackId: Long) {
+        val api = activeApi ?: return
+        scope.launch {
+            try {
+                api.recordPlay(trackId)
+                _dataVersion.update { it + 1 }
+            } catch (_: Exception) {
+                // Play history is best-effort (for example while offline).
+            }
+        }
+    }
+
+    fun logout() {
+        val cur = _session.value
+        if (cur is SessionState.LoggedIn) {
+            cur.player.stop()
+            scope.launch {
+                try {
+                    cur.api.logout()
+                } catch (_: Exception) {
+                    cur.api.cookieJar.clear()
+                }
+            }
+            activeApi = null
+            _favorites.value = emptySet()
+            _session.value = SessionState.LoggedOut(cur.api)
+        }
+    }
+
+    private fun sessionExpired(api: LyraApi) {
+        val cur = _session.value
+        if (cur is SessionState.LoggedIn && cur.api === api) {
+            cur.player.pause()
+            activeApi = null
+            _favorites.value = emptySet()
+            _session.value = SessionState.LoggedOut(api, "登录状态已失效，请重新登录")
+        }
+    }
+
+    fun toggleFavorite(trackId: Long) {
+        val cur = _session.value as? SessionState.LoggedIn ?: return
+        val wasFavorite = trackId in _favorites.value
+        val target = !wasFavorite
+        _favorites.update { if (target) it + trackId else it - trackId }
+        scope.launch {
+            try {
+                cur.api.setFavorite(trackId, target)
+                bumpData()
+            } catch (e: Exception) {
+                _favorites.update { if (wasFavorite) it + trackId else it - trackId }
+                toast(e.message ?: "操作失败")
+            }
+        }
+    }
+
+    /**
+     * Queues tracks for encrypted offline storage, honouring the "Wi-Fi only"
+     * preference (unmetered networks: Wi-Fi or Ethernet). Returns how many were queued.
+     */
+    fun download(tracks: List<com.lyra.music.core.Track>): Int {
+        val cur = _session.value as? SessionState.LoggedIn ?: return 0
+        if (_wifiOnly.value && !isUnmetered(appContext)) {
+            toast("已开启仅 Wi-Fi 下载，当前网络不可下载")
+            return 0
+        }
+        var queued = 0
+        for (t in tracks) {
+            if (!offline.isDownloaded(t.id)) {
+                offline.download(t, cur.api)
+                queued++
+            }
+        }
+        if (queued > 0) toast("已开始离线下载 $queued 首歌曲")
+        return queued
+    }
+
+    private fun isUnmetered(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    companion object {
+        fun describeError(e: Throwable): String = when (e) {
+            is ApiException -> e.message ?: "请求失败"
+            is NetworkException -> e.message ?: "网络连接失败"
+            is TlsPinException -> e.message ?: "服务器证书校验失败"
+            else -> e.message ?: "操作失败"
+        }
+    }
+}

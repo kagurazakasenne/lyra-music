@@ -1,0 +1,32 @@
+# ---- Local tooling / editor / OS ----
+.workbuddy-ai/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# ---- Release artifacts (published on GitHub Releases, not in git) ----
+/dist/
+/screenshots/
+
+# ---- Frontend ----
+web/node_modules/
+web/dist/
+
+# ---- Go runtime data ----
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# ---- Android ----
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore/
+*.jks
+*.keystore

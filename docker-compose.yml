@@ -1,0 +1,95 @@
+# Lyra · 飞牛 fnOS 部署文件
+#
+# 使用方式（飞牛「Docker → Compose」新建项目，或 SSH 到 NAS 执行）：
+#   1. 导入镜像：docker load -i lyra-1.1.0-amd64.tar.gz   （或直接 docker compose up -d --build 现场构建）
+#   2. 把 /vol1/1000/音乐 改成你 NAS 上真实的音乐文件夹（保持 :ro 只读挂载）
+#   3. 把 /vol1/1000/docker/lyra/data 指向固态盘上的数据目录
+#   4. docker compose up -d
+#
+# 设计要点：
+#   · /music 只读挂载，容器内没有任何自动扫描、定时任务或文件监听；
+#     只有你在网页/App 里点「扫描音乐库」或播放歌曲时才会读取机械盘。
+#   · 数据库、封面、歌词索引、转码缓存、热缓存全部写入 /data（固态盘）。
+#     播放过的歌会自动复制/转码到固态盘，再次播放不再唤醒机械盘。
+#   · 容器根文件系统只读，仅 /data 与 /tmp(tmpfs) 可写。
+#   · 8686 是网页/局域网 HTTP 端口；8443 是给手机 App 用的 HTTPS 端口（自签证书 + 指纹固定）。
+#   · 想再加一个音乐目录？取消下面 volumes 里 /music2 那一行的注释，挂载后
+#     在 网页/App → 设置 → 音乐库位置 里添加 /music2 并扫描即可，无需重建镜像。
+
+services:
+  lyra:
+    image: lyra:1.1.0
+    build:
+      context: .
+      args:
+        VERSION: "1.1.0"
+    container_name: lyra
+    restart: unless-stopped
+
+    ports:
+      # 左侧为 NAS 访问端口，可按需修改；右侧固定为容器内端口
+      - "8686:8080"   # 网页版 / HTTP
+      - "8443:8443"   # 手机 App / HTTPS（自签证书）
+
+    volumes:
+      # 固态盘：数据库、封面缓存、转码缓存、热缓存、TLS 证书（可写）
+      - /vol1/1000/docker/lyra/data:/data
+      # 机械仓库盘：音乐目录（只读！）
+      - /vol1/1000/音乐:/music:ro
+      # 可选：第二个音乐目录（可在网页/App 的「设置 → 音乐库位置」中启用）
+      # - /vol1/1000/音乐2:/music2:ro
+
+    environment:
+      TZ: Asia/Shanghai
+      LYRA_VERSION: "1.1.0"
+      # 封面缓存边长（像素）
+      COVER_SIZE: "640"
+      # 转码缓存上限（MB），超出后按最久未使用自动清理
+      TRANSCODE_CACHE_MB: "2048"
+      # 固态热缓存默认上限（MB）；之后可在 设置 → 固态热缓存 中随时调整或关闭
+      HOT_CACHE_MB: "2048"
+      # 登录会话有效期（天）
+      SESSION_TTL_DAYS: "30"
+      # auto：根据 HTTPS / X-Forwarded-Proto 自动决定 Cookie 的 Secure 标记
+      COOKIE_SECURE: auto
+      # 仅当放在反向代理（飞牛 FN Connect / Nginx / Caddy）之后时设为 true
+      TRUST_PROXY: "false"
+      # Argon2id 参数（OWASP 推荐：64 MiB 内存、3 轮、4 线程）
+      ARGON_MEMORY_MIB: "64"
+      ARGON_TIME: "3"
+      ARGON_THREADS: "4"
+      # Go 运行时软内存上限：接近该值时更积极地回收，避免常驻内存虚高
+      GOMEMLIMIT: 128MiB
+
+    # ---- 资源与安全边界（实测空闲约 18–25 MB 内存，转码时 ffmpeg 另占约 60–100 MB） ----
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.5
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # 入口脚本仅需这些能力：修正 /data 属主并降权到 lyra(1000) 运行
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+      - FOWNER
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
