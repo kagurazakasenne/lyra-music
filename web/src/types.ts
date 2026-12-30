@@ -41,6 +41,7 @@ export interface Track {
   cover_url: string;
   has_lyrics: boolean;
   favorite: boolean;
+  category_id?: number;
   needs_transcode: boolean;
 }
 
@@ -63,6 +64,21 @@ export interface Album {
   duration_ms: number;
   genre: string;
   created_at: number;
+  favorite?: boolean;
+  category_id?: number;
+}
+
+export interface FavoriteCategory {
+  id: number;
+  name: string;
+  position: number;
+  created_at: number;
+  /** True for the built-in "默认收藏夹" (id 0) that owns everything without an explicit category. */
+  is_default?: boolean;
+  track_count: number;
+  album_count: number;
+  folder_count: number;
+  item_count: number;
 }
 
 export interface Artist {
@@ -88,6 +104,8 @@ export interface Folder {
   direct_count: number;
   total_count: number;
   child_count: number;
+  favorite?: boolean;
+  category_id?: number;
 }
 
 export interface Breadcrumb {
@@ -127,6 +145,8 @@ export interface HomeResponse {
   recent: Track[];
   favorites: Track[];
   favorite_albums: Album[];
+  favorite_folders: Folder[];
+  favorite_categories: FavoriteCategory[];
   recent_albums: Album[];
   scan: ScanStatus;
 }
@@ -169,7 +189,17 @@ export interface ProfileResponse {
   tracks: Track[];
   albums: Album[];
   artists: Artist[];
+  folders: Folder[];
+  favorite_categories: FavoriteCategory[];
 }
+
+export interface FavoriteIDsResponse {
+  ids: number[];
+  album_ids: number[];
+  folder_ids: number[];
+}
+
+export type FavoriteKind = 'track' | 'album' | 'folder';
 
 export interface AuthStatus {
   setup_required: boolean;

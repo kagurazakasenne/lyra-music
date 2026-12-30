@@ -10,6 +10,7 @@ import { TopBar } from './components/TopBar';
 import { PlayerBar } from './components/PlayerBar';
 import { NowPlaying, type NowPlayingTab } from './components/NowPlaying';
 import { QueuePanel } from './components/QueuePanel';
+import { FavoritePickerHost } from './components/CategoryPicker';
 import { LogoMark } from './components/Logo';
 import { LoginPage } from './pages/LoginPage';
 import { HomePage } from './pages/HomePage';
@@ -99,6 +100,7 @@ function AppShell() {
       <PlayerBar onOpenNowPlaying={openNowPlaying} onOpenQueue={() => setQueueOpen((v) => !v)} />
       <NowPlaying open={nowOpen} tab={nowTab} onTabChange={setNowTab} onClose={() => setNowOpen(false)} />
       <QueuePanel open={queueOpen} onClose={() => setQueueOpen(false)} />
+      <FavoritePickerHost />
     </div>
   );
 }

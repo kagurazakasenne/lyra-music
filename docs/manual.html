@@ -224,7 +224,7 @@
       <span class="chip">机械盘零打扰</span>
       <span class="chip">全格式播放</span>
       <span class="chip">Android 10+ App</span>
-      <span class="chip">版本 1.1.0</span>
+      <span class="chip">版本 1.2.0</span>
     </div>
   </div>
   <div class="cover-shot">
@@ -237,11 +237,12 @@
       <div><b>03</b>界面导览</div>
       <div><b>04</b>听歌与播放</div>
       <div><b>05</b>歌词与封面格式</div>
-      <div><b>06</b>机械盘休眠</div>
-      <div><b>07</b>手机 App</div>
-      <div><b>08</b>账号与安全</div>
-      <div><b>09</b>常见问题</div>
-      <div><b>10</b>速查卡</div>
+      <div><b>06</b>收藏夹与分类</div>
+      <div><b>07</b>机械盘休眠</div>
+      <div><b>08</b>手机 App</div>
+      <div><b>09</b>账号与安全</div>
+      <div><b>10</b>常见问题</div>
+      <div><b>11</b>速查卡</div>
     </div>
     <div style="text-align:right; white-space:nowrap; padding-left:8mm">2026 年 12 月<br><span style="color:#c2c2c8">适用于 x86_64 / ARM 的 Linux NAS · Android 10+</span></div>
   </div>
@@ -302,7 +303,7 @@
     <div class="cap"><b>图 1</b> 文件夹页：封面自动取自文件夹里的图片，顶部按钮可播放整个文件夹（含子文件夹）。</div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>01</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>01</b> / 12</span></div>
 </section>
 
 <!-- ============================== P3 · 02 三步装好 ============================== -->
@@ -335,7 +336,7 @@
         <h3>导入镜像（二选一）</h3>
         <p>用现成的镜像文件最省事；也可以从源码现场构建。</p>
         <pre style="padding:3mm 4.5mm"><span class="c"># 方式 A：导入预构建镜像（推荐，NAS 上无需构建）</span>
-docker load -i lyra-1.1.0-amd64.tar.gz
+docker load -i lyra-1.2.0-amd64.tar.gz
 <span class="c"># 或在飞牛网页端：Docker → 镜像 → 导入，选择该文件</span>
 <span class="c"># 方式 B：在项目目录里直接构建</span>
 docker compose up -d --build</pre>
@@ -374,7 +375,7 @@ docker compose up -d --build</pre>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>02</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>02</b> / 12</span></div>
 </section>
 
 <!-- ============================== P4 · 03 界面导览 ============================== -->
@@ -397,7 +398,7 @@ docker compose up -d --build</pre>
     </div>
     <div class="card white">
       <h3>中间：内容</h3>
-      <p>首页从上到下依次是：音乐库卡片（含扫描按钮）、漫游、最近播放、你的收藏、最近加入。每个区块右上角都有顺序 / 随机播放按钮。</p>
+      <p>首页从上到下依次是：音乐库卡片（含扫描按钮）、漫游、收藏的专辑与文件夹横条、最近播放、你的收藏、最近加入。每个区块右上角都有顺序 / 随机播放按钮。</p>
     </div>
     <div class="card white">
       <h3>底部：播放条</h3>
@@ -416,13 +417,13 @@ docker compose up -d --build</pre>
           <tr><td>歌曲</td><td>全部歌曲，可按歌名 / 歌手 / 专辑 / 最近加入 / 时长排序，可顺序或随机播放全部</td></tr>
           <tr><td>歌手 / 专辑 / 风格</td><td>卡片列表 → 详情页（封面、曲目、时长合计、播放按钮）</td></tr>
           <tr><td>设置（管理员）</td><td>添加 / 移除音乐目录并扫描；开关热缓存、调整容量、预取收藏 / 最近播放 / 整个音乐库；查看 HTTPS 端口与证书指纹</td></tr>
-          <tr><td>我的主页</td><td>收藏的歌曲 / 专辑 / 歌手、累计播放次数，编辑昵称、简介和头像色调</td></tr>
+          <tr><td>我的主页</td><td>收藏的歌曲 / 专辑 / 文件夹与收藏分类、收藏的歌手、累计播放次数，编辑昵称、简介和头像色调</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>03</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>03</b> / 12</span></div>
 </section>
 
 <!-- ============================== P5 · 04 听歌与播放 ============================== -->
@@ -443,7 +444,7 @@ docker compose up -d --build</pre>
         <li><b>播放整个文件夹</b>　文件夹页顶部有「顺序播放 / 随机播放」，会包含所有子文件夹</li>
         <li><b>漫游</b>　首页点「开始漫游」，从曲库随机挑一批歌，优先避开最近听过的；不满意点「换一批」</li>
         <li><b>最近播放</b>　首页「最近播放」自动记住你听过的歌，点一下接着听</li>
-        <li><b>收藏</b>　点歌曲右边的爱心，收藏会出现在首页和你的个人主页</li>
+        <li><b>收藏</b>　点歌曲右边的爱心收藏；专辑页 / 文件夹页还能一键收藏整张专辑或整个文件夹（见第 06 页）</li>
         <li><b>搜索</b>　右上角放大镜，输入歌名、歌手、专辑或文件夹名</li>
       </ul>
     </div>
@@ -477,7 +478,7 @@ docker compose up -d --build</pre>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>04</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>04</b> / 12</span></div>
 </section>
 
 <!-- ============================== P6 · 05 歌词 · 封面 · 格式 ============================== -->
@@ -526,17 +527,75 @@ docker compose up -d --build</pre>
     <p class="small muted" style="margin-top:2.6mm">列表里带「转码」小标签的歌就是需要转换的格式：只在第一次播放时转换，之后直接读固态盘上的缓存（默认最多 2 GB，超出按最久未用自动清理）。</p>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>05</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>05</b> / 12</span></div>
 </section>
 
-<!-- ============================== P7 · 06 机械盘休眠 ============================== -->
+<!-- ============================== P7 · 06 收藏夹与分类 ============================== -->
 <section class="page">
   <div class="page-head">
     <div>
-      <div class="eyebrow">06 <span>· 机械盘休眠</span></div>
-      <h2>让机械盘<em>安稳睡觉</em></h2>
+      <div class="eyebrow">06 <span>· 收藏夹与分类</span></div>
+      <h2>喜欢的歌，<em>分门别类收好</em></h2>
     </div>
     <div class="no">06</div>
+  </div>
+
+  <p class="lead">v1.2.0 起，收藏一步到位：点红心或<strong>收藏整张专辑 / 整个文件夹</strong>时会弹出「收藏到分类」，选一个收藏夹就归好类；不选就放进自带的<strong>默认收藏夹</strong>。收藏的专辑与文件夹还会以紧凑横条出现在首页，点一下就能进入。</p>
+
+  <div class="shot"><img src="screenshots/win-favorites-home.png" alt="首页：收藏的专辑与文件夹"></div>
+  <div class="cap"><b>图 6</b> 首页「收藏的专辑与文件夹」：一张小卡片只占一行高度 —— 封面、名称、歌手 / 歌曲数，右下角的小圆标区分专辑与文件夹；右上角「管理收藏」直达我的主页。</div>
+
+  <div class="grid-3 sec-gap-sm" style="margin-top:5mm">
+    <div class="card white">
+      <h3>收藏整张专辑</h3>
+      <p>专辑详情页点「收藏整张专辑」，在弹窗里选好收藏夹即完成，再点一次取消。只给其中几首歌点过红心的专辑也会出现在收藏里，给它选分类后自动升级为整张专辑收藏。</p>
+    </div>
+    <div class="card white">
+      <h3>收藏整个文件夹</h3>
+      <p>文件夹页（例如「周杰伦 - 范特西」）点「收藏整个文件夹」再选收藏夹，整个目录连同子文件夹一起收藏；音乐库根目录不能收藏。手机 App 的文件夹页同样如此。</p>
+    </div>
+    <div class="card white">
+      <h3>自建分类</h3>
+      <p>在收藏弹窗里直接输入名称「新建并收藏」，或在「我的主页」点「新建分类」。每人最多 50 个，名称 1–24 个字符、不区分大小写去重；可重命名或删除，<b>删除分类不会删掉收藏</b>，内容只会回到「默认收藏夹」。</p>
+    </div>
+  </div>
+
+  <div class="grid-2 sec-gap" style="gap:6mm; align-items:start; margin-top:6mm">
+    <div>
+      <div class="shot"><img src="screenshots/win-favorites-pick.png" alt="收藏到分类：默认收藏夹排第一"></div>
+      <div class="cap"><b>图 7</b> 点收藏时弹出「收藏到分类」：「默认收藏夹」排第一，也可选已有分类或当场新建；点底部按钮不选分类，直接放进默认收藏夹。</div>
+    </div>
+    <div>
+      <h3 style="font-size:12.5pt">怎么整理</h3>
+      <div class="tbl" style="margin-top:2.6mm">
+        <table>
+          <thead><tr><th style="width:27mm">在哪里</th><th>可以做什么</th></tr></thead>
+          <tbody>
+            <tr><td>歌曲</td><td>点右侧「更多 › 移动到分类…」；App 里是歌曲右侧的标签按钮</td></tr>
+            <tr><td>专辑</td><td>卡片右上角菜单「移动到分类…」或取消收藏；卡片下方显示所属收藏夹</td></tr>
+            <tr><td>文件夹</td><td>「收藏的文件夹」同样可移动分类、取消收藏</td></tr>
+            <tr><td>分类标签</td><td>点某个分类只看这一类；自建分类可「重命名 / 删除」，「默认收藏夹」不能改名或删除</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout gray" style="margin-top:3.4mm; font-size:9pt">
+        <div class="dot">i</div>
+        <div><b>按账号隔离：</b>每个账号都自带一个「默认收藏夹」，分类与收藏只属于你自己，管理员和其他成员都看不到。升级后旧库自动迁移，原有收藏保持不变；网页端与 App 实时同步。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>06</b> / 12</span></div>
+</section>
+
+<!-- ============================== P8 · 07 机械盘休眠 ============================== -->
+<section class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">07 <span>· 机械盘休眠</span></div>
+      <h2>让机械盘<em>安稳睡觉</em></h2>
+    </div>
+    <div class="no">07</div>
   </div>
 
   <p class="lead">这是 Lyra 最在意的一件事：Docker 跑在固态盘，音乐放在机械盘，<strong>除了手动扫描、点播新歌和预取，任何时候都不去读那块机械盘</strong>。v1.1.0 又加了两层挡箭牌：固态盘热缓存，和手机里的加密离线歌曲。</p>
@@ -598,20 +657,20 @@ iostat -x 1 /dev/sda</pre>
     <div><b>建议的验证步骤：</b>浏览网页 → 等硬盘休眠 → 观察一小时，加载次数不应增长；点一首没听过的歌，硬盘被唤醒；等它再次休眠后<b>再点同一首歌</b>，应当不再唤醒（热缓存命中）。</div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>06</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>07</b> / 12</span></div>
 </section>
 
-<!-- ============================== P8 · 07 手机 App ============================== -->
+<!-- ============================== P9 · 08 手机 App ============================== -->
 <section class="page">
   <div class="page-head">
     <div>
-      <div class="eyebrow">07 <span>· 手机 App</span></div>
+      <div class="eyebrow">08 <span>· 手机 App</span></div>
       <h2>装在口袋里的<em>音乐库</em></h2>
     </div>
-    <div class="no">07</div>
+    <div class="no">08</div>
   </div>
 
-  <p class="lead">安装包是项目里的 <code>dist/lyra-1.1.0-android.apk</code>（约 4.6 MB，已签名），支持 <strong>Android 10 及以上</strong>。手机和 NAS 在同一局域网即可，不需要公网或云服务。</p>
+  <p class="lead">安装包是项目里的 <code>dist/lyra-1.2.0-android.apk</code>（约 4.6 MB，已签名），支持 <strong>Android 10 及以上</strong>。手机和 NAS 在同一局域网即可，不需要公网或云服务。</p>
 
   <div class="grid-2" style="gap:6mm; align-items:start">
     <div>
@@ -619,7 +678,7 @@ iostat -x 1 /dev/sda</pre>
       <div class="steps" style="margin-top:3mm; gap:2.4mm">
         <div class="step">
           <div class="n" style="width:8mm;height:8mm;font-size:10.5pt;border-radius:2.4mm">1</div>
-          <div class="body"><p style="font-size:9.4pt">把 <code>lyra-1.1.0-android.apk</code> 传到手机并安装（允许「安装未知来源应用」）。桌面图标是珊瑚橙底色上的白色唱片。</p></div>
+          <div class="body"><p style="font-size:9.4pt">把安装包传到手机并安装（允许「安装未知来源应用」）。桌面图标是珊瑚橙底色上的白色唱片。</p></div>
         </div>
         <div class="step">
           <div class="n" style="width:8mm;height:8mm;font-size:10.5pt;border-radius:2.4mm">2</div>
@@ -627,11 +686,11 @@ iostat -x 1 /dev/sda</pre>
         </div>
         <div class="step">
           <div class="n" style="width:8mm;height:8mm;font-size:10.5pt;border-radius:2.4mm">3</div>
-          <div class="body"><p style="font-size:9.4pt">App 探测到服务器证书后弹出指纹确认框。把其中的 SHA-256 指纹与网页「设置 › 加密连接」里显示的逐段核对，点<b>「信任并登录」</b>。之后 App 只接受这张证书。</p></div>
+          <div class="body"><p style="font-size:9.4pt">App 探测到服务器证书后弹出指纹确认框。把 SHA-256 指纹与网页「设置 › 加密连接」显示的逐段核对，点<b>「信任并登录」</b>。之后只接受这张证书。</p></div>
         </div>
         <div class="step">
           <div class="n" style="width:8mm;height:8mm;font-size:10.5pt;border-radius:2.4mm">4</div>
-          <div class="body"><p style="font-size:9.4pt">登录成功后进入首页：漫游、最近播放、收藏。底部四个标签是<b>首页 / 资料库 / 搜索 / 我的</b>。</p></div>
+          <div class="body"><p style="font-size:9.4pt">登录成功后进入首页：漫游、收藏的专辑与文件夹横条、最近播放、收藏。底部四个标签是<b>首页 / 资料库 / 搜索 / 我的</b>。</p></div>
         </div>
       </div>
     </div>
@@ -639,14 +698,15 @@ iostat -x 1 /dev/sda</pre>
       <div class="card white" style="padding:4mm 4.6mm">
         <h3>和网页端一样好用</h3>
         <p>文件夹、歌曲、专辑、歌手、风格、搜索一应俱全；迷你播放条 + 全屏「正在播放」：大封面、拖动进度、随机 / 循环、LRC 同步歌词、歌曲信息（含当前音源、音乐库路径、NAS 存储位置）、播放队列。支持后台与锁屏播放。</p>
+        <p style="margin-top:2.2mm">收藏同步升级：专辑页「收藏整张专辑」、文件夹页「收藏整个文件夹」；「我的 › 我的收藏」支持按分类筛选、新建 / 重命名 / 删除分类，以及把任意收藏「移动到分类」。</p>
       </div>
       <div class="card white" style="padding:4mm 4.6mm; margin-top:2.6mm">
         <h3>离线下载：把歌装进口袋</h3>
-        <p>在播放页点下载按钮，或在专辑 / 文件夹页点「下载整张专辑 / 离线下载整个文件夹」；「我的 › 离线下载」里还能一键「下载收藏 / 下载最近播放」。已下载的歌播放时自动优先用本地文件，完全不走网络。</p>
+        <p>在播放页点下载，或在专辑 / 文件夹页点「下载整张专辑 / 离线下载整个文件夹」；「我的 › 离线下载」可一键下载收藏与最近播放。已下载的歌自动优先本地播放，不走网络。</p>
       </div>
       <div class="card white" style="padding:4mm 4.6mm; margin-top:2.6mm">
         <h3>在手机上也能改设置</h3>
-        <p>「我的 › 音乐库与缓存设置」：管理员可增删音乐目录并扫描；所有人可开关热缓存、调容量、看用量、触发预取。还有「仅 Wi-Fi 下载」与主题切换。</p>
+        <p>「我的 › 音乐库与缓存设置」：管理员可增删音乐目录并扫描；所有人可开关热缓存、调容量、看用量、触发预取。另有「仅 Wi-Fi 下载」与主题切换。</p>
       </div>
     </div>
   </div>
@@ -657,26 +717,26 @@ iostat -x 1 /dev/sda</pre>
       <table>
         <thead><tr><th style="width:30mm">环节</th><th>做法</th></tr></thead>
         <tbody>
-          <tr><td>传输</td><td>只走 HTTPS（<code>8443</code>），TLS 1.2+、ECDHE + AEAD；<code>8686</code> 是网页 HTTP 端口，App 拒绝明文连接</td></tr>
-          <tr><td>身份校验</td><td>证书指纹固定：首次确认后，服务器证书一旦变化会直接拒绝并提示，防止局域网中间人；证书变更需重新核对指纹</td></tr>
-          <tr><td>登录态</td><td>会话 Cookie 用 AES-256-GCM 加密保存在本机（主密钥在 Android Keystore，别名 <code>lyra_vault</code>），退出登录即清除；禁止系统备份（<code>allowBackup=false</code>），不申请存储、通讯录、定位等多余权限</td></tr>
-          <tr><td>离线文件</td><td>每个文件为 <code>LYRA | 版本 | IV | AES-256-CTR 密文</code>，数据密钥每台设备随机生成并由 Keystore 主密钥保护，放在应用私有目录</td></tr>
+          <tr><td>传输</td><td>只走 HTTPS（<code>8443</code>，TLS 1.2+、ECDHE + AEAD）；<code>8686</code> 为 HTTP 端口，App 拒绝明文连接</td></tr>
+          <tr><td>身份校验</td><td>证书指纹固定：首次确认后，服务器证书一旦变化即拒绝并提示；证书变更需重新核对指纹</td></tr>
+          <tr><td>登录态</td><td>会话 Cookie 用 AES-256-GCM 加密存在本机（主密钥在 Android Keystore，别名 <code>lyra_vault</code>），退出即清除；禁止系统备份，不申请存储、通讯录、定位等权限</td></tr>
+          <tr><td>离线文件</td><td>每个文件为 <code>LYRA | 版本 | IV | AES-256-CTR 密文</code>，密钥每台设备随机生成并由 Keystore 主密钥保护</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>07</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>08</b> / 12</span></div>
 </section>
 
-<!-- ============================== P9 · 08 账号与安全 ============================== -->
+<!-- ============================== P10 · 09 账号与安全 ============================== -->
 <section class="page">
   <div class="page-head">
     <div>
-      <div class="eyebrow">08 <span>· 账号与安全</span></div>
+      <div class="eyebrow">09 <span>· 账号与安全</span></div>
       <h2>账号安全，<em>做得扎实</em></h2>
     </div>
-    <div class="no">08</div>
+    <div class="no">09</div>
   </div>
 
   <div class="grid-2" style="gap:4mm">
@@ -711,17 +771,17 @@ iostat -x 1 /dev/sda</pre>
     <div><b>关于证书：</b>证书只在第一次启动时生成一次，之后一直复用；容器升级、重启都不会改变指纹，手机 App 不需要重新信任。只有删除 <code>/data/tls</code> 才会换证书 —— 此时手机 App 会提示「服务器证书已变更」。</div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>08</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>09</b> / 12</span></div>
 </section>
 
-<!-- ============================== P10 · 09 常见问题 ============================== -->
+<!-- ============================== P11 · 10 常见问题 ============================== -->
 <section class="page">
   <div class="page-head">
     <div>
-      <div class="eyebrow">09 <span>· 常见问题</span></div>
+      <div class="eyebrow">10 <span>· 常见问题</span></div>
       <h2>你可能想问的</h2>
     </div>
-    <div class="no">09</div>
+    <div class="no">10</div>
   </div>
 
   <div class="faq">
@@ -755,17 +815,17 @@ iostat -x 1 /dev/sda</pre>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>09</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明</span><span><b>10</b> / 12</span></div>
 </section>
 
-<!-- ============================== P11 · 10 速查卡 ============================== -->
+<!-- ============================== P12 · 11 速查卡 ============================== -->
 <section class="page">
   <div class="page-head">
     <div>
-      <div class="eyebrow">10 <span>· 速查卡</span></div>
+      <div class="eyebrow">11 <span>· 速查卡</span></div>
       <h2>一页看完，<em>贴在手边</em></h2>
     </div>
-    <div class="no">10</div>
+    <div class="no">11</div>
   </div>
 
   <div class="grid-2" style="gap:6mm; align-items:start">
@@ -784,7 +844,7 @@ iostat -x 1 /dev/sda</pre>
 
       <h3 style="font-size:12.5pt; margin-top:6mm">常用命令</h3>
       <pre style="margin-top:2.6mm"><span class="c"># 导入镜像</span>
-docker load -i lyra-1.1.0-amd64.tar.gz
+docker load -i lyra-1.2.0-amd64.tar.gz
 <span class="c"># 启动 / 更新</span>
 docker compose -f docker-compose.yml up -d
 <span class="c"># 看日志（最近 50 行）</span>
@@ -813,7 +873,7 @@ docker compose down</pre>
       </div>
 
       <div class="shot" style="margin-top:5mm"><img src="screenshots/win-home-dark.png" alt="深色主题首页"></div>
-      <div class="cap"><b>图 6</b> 深色主题：右上角太阳 / 月亮按钮随时切换，也可跟随系统。</div>
+      <div class="cap"><b>图 8</b> 深色主题：右上角太阳 / 月亮按钮随时切换，也可跟随系统。</div>
     </div>
   </div>
 
@@ -824,7 +884,7 @@ docker compose down</pre>
     </div>
   </div>
 
-  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明 · v1.1.0</span><span><b>10</b> / 11</span></div>
+  <div class="page-foot"><span>Lyra · 家庭音乐库 使用说明 · v1.2.0</span><span><b>11</b> / 12</span></div>
 </section>
 
 </body>

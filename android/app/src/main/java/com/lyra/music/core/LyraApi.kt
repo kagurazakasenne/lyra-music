@@ -232,10 +232,49 @@ class LyraApi(val config: ServerConfig, store: SecureStore) {
     suspend fun me(): MeResponse = get("/api/auth/me")
     suspend fun favoriteIds(): FavoriteIdsResponse = get("/api/me/favorites/ids")
 
-    suspend fun setFavorite(trackId: Long, favorite: Boolean) {
-        if (favorite) send("PUT", "/api/tracks/$trackId/favorite", "{}", allowEmpty = true)
+    /** Hearts [trackId]; a non-null [categoryId] files it in that category in the same call (null/0 = default). */
+    suspend fun setFavorite(trackId: Long, favorite: Boolean, categoryId: Long? = null) {
+        if (favorite) send("PUT", "/api/tracks/$trackId/favorite", favoriteBody(categoryId), allowEmpty = true)
         else send("DELETE", "/api/tracks/$trackId/favorite", null, allowEmpty = true)
     }
+
+    // ---------------------------------------------------------------- favorites: categories, albums, folders
+
+    suspend fun favoriteCategories(): FavoriteCategoriesResponse = get("/api/me/favorite-categories")
+
+    suspend fun createFavoriteCategory(name: String): FavoriteCategory {
+        val body = ApiJson.json.encodeToString(mapOf("name" to name))
+        return ApiJson.json.decodeFromString<CategoryResponse>(send("POST", "/api/me/favorite-categories", body)).category
+    }
+
+    suspend fun renameFavoriteCategory(id: Long, name: String): FavoriteCategory {
+        val body = ApiJson.json.encodeToString(mapOf("name" to name))
+        return ApiJson.json.decodeFromString<CategoryResponse>(send("PATCH", "/api/me/favorite-categories/$id", body)).category
+    }
+
+    suspend fun deleteFavoriteCategory(id: Long) {
+        send("DELETE", "/api/me/favorite-categories/$id", null, allowEmpty = true)
+    }
+
+    /** Moves a favorited track / album / folder into [categoryId]; null (or 0) moves it to the default category. */
+    suspend fun setFavoriteCategory(kind: String, refId: Long, categoryId: Long?) {
+        val body = ApiJson.json.encodeToString(SetFavoriteCategoryRequest(categoryId = categoryId))
+        send("PUT", "/api/me/favorites/$kind/$refId/category", body, allowEmpty = true)
+    }
+
+    suspend fun setAlbumFavorite(albumId: Long, favorite: Boolean, categoryId: Long? = null) {
+        if (favorite) send("PUT", "/api/albums/$albumId/favorite", favoriteBody(categoryId), allowEmpty = true)
+        else send("DELETE", "/api/albums/$albumId/favorite", null, allowEmpty = true)
+    }
+
+    suspend fun setFolderFavorite(folderId: Long, favorite: Boolean, categoryId: Long? = null) {
+        if (favorite) send("PUT", "/api/folders/$folderId/favorite", favoriteBody(categoryId), allowEmpty = true)
+        else send("DELETE", "/api/folders/$folderId/favorite", null, allowEmpty = true)
+    }
+
+    /** Body for the favorite PUT endpoints: {"category_id": N} for a category, {} for the default category. */
+    private fun favoriteBody(categoryId: Long?): String =
+        if (categoryId == null || categoryId <= 0) "{}" else ApiJson.json.encodeToString(mapOf("category_id" to categoryId))
 
     suspend fun recordPlay(trackId: Long) {
         send("POST", "/api/me/recent", ApiJson.json.encodeToString(mapOf("track_id" to trackId)), allowEmpty = true)
@@ -357,3 +396,7 @@ private data class CacheSettingsRequest(val enabled: Boolean? = null, val limitM
 
 @kotlinx.serialization.Serializable
 private data class PrefetchRequest(val scope: String? = null, val trackIds: List<Long>? = null)
+
+/** A null [categoryId] is omitted from the JSON body, which the server reads as the default category. */
+@kotlinx.serialization.Serializable
+private data class SetFavoriteCategoryRequest(val categoryId: Long? = null)

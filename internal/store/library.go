@@ -15,7 +15,7 @@ import (
 const trackCols = `t.id, t.path, t.title, t.artist, t.artist_id, t.album, t.album_id, t.album_artist,
 	t.genre, t.genre_id, t.folder_id, COALESCE(fo.path,''), t.year, t.track_no, t.disc_no, t.duration_ms,
 	t.format, t.codec, t.container, t.bitrate, t.sample_rate, t.channels, t.bit_depth, t.file_size,
-	t.cover_id, (t.lyrics <> '') AS has_lyrics, t.needs_transcode, (fav.track_id IS NOT NULL) AS favorite`
+	t.cover_id, (t.lyrics <> '') AS has_lyrics, t.needs_transcode, (fav.track_id IS NOT NULL) AS favorite, fav.category_id`
 
 const trackFrom = `FROM tracks t
 	LEFT JOIN folders fo ON fo.id = t.folder_id
@@ -30,13 +30,13 @@ func CoverURL(id *int64) string {
 
 func scanTrack(sc interface{ Scan(...any) error }) (model.Track, error) {
 	var t model.Track
-	var artistID, albumID, genreID, folderID, coverID sql.NullInt64
+	var artistID, albumID, genreID, folderID, coverID, categoryID sql.NullInt64
 	var hasLyrics, favorite bool
 	err := sc.Scan(
 		&t.ID, &t.FilePath, &t.Title, &t.Artist, &artistID, &t.Album, &albumID, &t.AlbumArtist,
 		&t.Genre, &genreID, &folderID, &t.FolderPath, &t.Year, &t.TrackNo, &t.DiscNo, &t.DurationMS,
 		&t.Format, &t.Codec, &t.Container, &t.Bitrate, &t.SampleRate, &t.Channels, &t.BitDepth, &t.FileSize,
-		&coverID, &hasLyrics, &t.NeedsTranscode, &favorite,
+		&coverID, &hasLyrics, &t.NeedsTranscode, &favorite, &categoryID,
 	)
 	if err != nil {
 		return t, err
@@ -64,6 +64,10 @@ func scanTrack(sc interface{ Scan(...any) error }) (model.Track, error) {
 	}
 	t.HasLyrics = hasLyrics
 	t.Favorite = favorite
+	if categoryID.Valid {
+		v := categoryID.Int64
+		t.CategoryID = &v
+	}
 	return t, nil
 }
 
@@ -312,13 +316,31 @@ func (s *Store) FavoriteIDs(ctx context.Context, userID int64) ([]int64, error) 
 	return out, rows.Err()
 }
 
-func (s *Store) AddFavorite(ctx context.Context, userID, trackID int64) error {
+// AddFavorite hearts a track. A non-nil categoryID files it in that category
+// (also moving an already hearted track); nil / 0 files it under the default
+// category, keeping any existing category when the track is already hearted.
+func (s *Store) AddFavorite(ctx context.Context, userID, trackID int64, categoryID *int64) error {
 	ok, err := s.TrackExists(ctx, trackID)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return ErrNotFound
+	}
+	categoryID = normalizeCategoryID(categoryID)
+	if categoryID != nil {
+		owned, err := s.categoryOwned(ctx, userID, *categoryID)
+		if err != nil {
+			return err
+		}
+		if !owned {
+			return ErrCategoryNotFound
+		}
+		_, err = s.DB.ExecContext(ctx,
+			`INSERT INTO favorites(user_id, track_id, category_id, created_at) VALUES(?,?,?,?)
+			 ON CONFLICT(user_id, track_id) DO UPDATE SET category_id=excluded.category_id`,
+			userID, trackID, *categoryID, time.Now().Unix())
+		return err
 	}
 	_, err = s.DB.ExecContext(ctx,
 		`INSERT INTO favorites(user_id, track_id, created_at) VALUES(?,?,?) ON CONFLICT(user_id, track_id) DO NOTHING`,
@@ -404,10 +426,12 @@ func (s *Store) Roam(ctx context.Context, userID int64, limit int) ([]model.Trac
 const albumCols = `a.id, a.title, a.album_artist, a.artist_id, a.year, a.cover_id, a.track_count, a.duration_ms, a.created_at,
 	COALESCE((SELECT g.name FROM tracks t JOIN genres g ON g.id=t.genre_id WHERE t.album_id=a.id GROUP BY g.id ORDER BY COUNT(*) DESC LIMIT 1), '')`
 
-func scanAlbum(sc interface{ Scan(...any) error }) (model.Album, error) {
+func scanAlbum(sc interface{ Scan(...any) error }, extra ...any) (model.Album, error) {
 	var a model.Album
 	var artistID, coverID sql.NullInt64
-	err := sc.Scan(&a.ID, &a.Title, &a.AlbumArtist, &artistID, &a.Year, &coverID, &a.TrackCount, &a.DurationMS, &a.CreatedAt, &a.Genre)
+	args := []any{&a.ID, &a.Title, &a.AlbumArtist, &artistID, &a.Year, &coverID, &a.TrackCount, &a.DurationMS, &a.CreatedAt, &a.Genre}
+	args = append(args, extra...)
+	err := sc.Scan(args...)
 	if err != nil {
 		return a, err
 	}
@@ -485,16 +509,6 @@ func (s *Store) ListAlbumsByArtist(ctx context.Context, artistID int64) ([]model
 	return s.queryAlbums(ctx,
 		`WHERE a.artist_id=? OR EXISTS (SELECT 1 FROM tracks t WHERE t.album_id=a.id AND t.artist_id=?)
 		 ORDER BY a.year DESC, a.title COLLATE NOCASE, a.id`, artistID, artistID)
-}
-
-func (s *Store) ListFavoriteAlbums(ctx context.Context, userID int64, limit int) ([]model.Album, error) {
-	if limit <= 0 {
-		limit = -1
-	}
-	return s.queryAlbums(ctx,
-		`WHERE EXISTS (SELECT 1 FROM tracks t JOIN favorites f ON f.track_id=t.id AND f.user_id=? WHERE t.album_id=a.id)
-		 ORDER BY (SELECT MAX(f2.created_at) FROM tracks t2 JOIN favorites f2 ON f2.track_id=t2.id AND f2.user_id=? WHERE t2.album_id=a.id) DESC, a.id DESC
-		 LIMIT ?`, userID, userID, limit)
 }
 
 func (s *Store) ListRecentAlbums(ctx context.Context, limit int) ([]model.Album, error) {
@@ -655,10 +669,12 @@ func (s *Store) GetGenre(ctx context.Context, id int64) (model.Genre, error) {
 const folderCols = `f.id, f.path, f.name, f.parent_path, f.cover_id, f.direct_count, f.total_count,
 	(SELECT COUNT(*) FROM folders c WHERE c.parent_path=f.path AND c.path<>f.path)`
 
-func scanFolder(sc interface{ Scan(...any) error }) (model.Folder, error) {
+func scanFolder(sc interface{ Scan(...any) error }, extra ...any) (model.Folder, error) {
 	var f model.Folder
 	var coverID sql.NullInt64
-	err := sc.Scan(&f.ID, &f.Path, &f.Name, &f.ParentPath, &coverID, &f.DirectCount, &f.TotalCount, &f.ChildCount)
+	args := []any{&f.ID, &f.Path, &f.Name, &f.ParentPath, &coverID, &f.DirectCount, &f.TotalCount, &f.ChildCount}
+	args = append(args, extra...)
+	err := sc.Scan(args...)
 	if err != nil {
 		return f, err
 	}

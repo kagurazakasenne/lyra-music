@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-  AudioLines, Heart, Info, ListPlus, MoreHorizontal, Play, PlaySquare,
+  AudioLines, FolderOpen, Heart, Info, ListPlus, MoreHorizontal, Play, PlaySquare,
 } from 'lucide-react';
 import type { Track } from '../types';
 import { usePlayer } from '../context/PlayerContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useToast } from '../context/ToastContext';
 import { Artwork } from './Artwork';
+import { CategoryPicker } from './CategoryPicker';
 import { Menu } from './Menu';
 import { Modal } from './Modal';
 import { TrackInfo } from './TrackInfo';
@@ -33,9 +34,10 @@ function InfoDialog({ track, onClose }: { track: Track | null; onClose: () => vo
 
 export function TrackTable({ tracks, onPlay, showAlbum = true, onInfo, compact = false, className = '' }: TrackTableProps) {
   const player = usePlayer();
-  const { isFavorite, toggleFavorite } = useFavorites();
+  const { isFavorite, favoriteTrack } = useFavorites();
   const { success } = useToast();
   const [infoTrack, setInfoTrack] = useState<Track | null>(null);
+  const [catTrack, setCatTrack] = useState<Track | null>(null);
 
   const openInfo = (track: Track) => {
     if (onInfo) onInfo(track);
@@ -103,7 +105,7 @@ export function TrackTable({ tracks, onPlay, showAlbum = true, onInfo, compact =
                 <button
                   type="button"
                   className={`icon-btn icon-btn--sm heart-btn ${fav ? 'is-fav' : ''}`}
-                  onClick={() => void toggleFavorite(track)}
+                  onClick={() => favoriteTrack(track)}
                   aria-label={fav ? `取消收藏 ${track.title}` : `收藏 ${track.title}`}
                   aria-pressed={fav}
                   title={fav ? '取消收藏' : '收藏'}
@@ -121,8 +123,9 @@ export function TrackTable({ tracks, onPlay, showAlbum = true, onInfo, compact =
                     {
                       label: fav ? '取消收藏' : '收藏',
                       icon: <Heart size={16} fill={fav ? 'currentColor' : 'none'} />,
-                      onClick: () => void toggleFavorite(track),
+                      onClick: () => favoriteTrack(track),
                     },
+                    ...(fav ? [{ label: '移动到分类…', icon: <FolderOpen size={16} />, onClick: () => setCatTrack(track) }] : []),
                     { label: '歌曲信息', icon: <Info size={16} />, onClick: () => openInfo(track), separatorBefore: true },
                   ]}
                 />
@@ -132,6 +135,14 @@ export function TrackTable({ tracks, onPlay, showAlbum = true, onInfo, compact =
         })}
       </div>
       {!onInfo && <InfoDialog track={infoTrack} onClose={() => setInfoTrack(null)} />}
+      <CategoryPicker
+        open={!!catTrack}
+        onClose={() => setCatTrack(null)}
+        kind="track"
+        refId={catTrack?.id ?? null}
+        refTitle={catTrack?.title}
+        currentCategoryId={catTrack?.category_id ?? null}
+      />
     </>
   );
 }

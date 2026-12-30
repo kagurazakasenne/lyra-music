@@ -172,9 +172,34 @@ func (s *Store) Migrate(ctx context.Context) error {
 		`CREATE TABLE IF NOT EXISTS favorites (
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+			category_id INTEGER REFERENCES favorite_categories(id) ON DELETE SET NULL,
 			created_at INTEGER NOT NULL,
 			PRIMARY KEY (user_id, track_id)
 		)`,
+		`CREATE TABLE IF NOT EXISTS favorite_categories (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			name TEXT NOT NULL COLLATE NOCASE,
+			position INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL,
+			UNIQUE (user_id, name)
+		)`,
+		`CREATE TABLE IF NOT EXISTS favorite_albums (
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+			category_id INTEGER REFERENCES favorite_categories(id) ON DELETE SET NULL,
+			created_at INTEGER NOT NULL,
+			PRIMARY KEY (user_id, album_id)
+		)`,
+		`CREATE TABLE IF NOT EXISTS favorite_folders (
+			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+			category_id INTEGER REFERENCES favorite_categories(id) ON DELETE SET NULL,
+			created_at INTEGER NOT NULL,
+			PRIMARY KEY (user_id, folder_id)
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_fav_albums_category ON favorite_albums(category_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_fav_folders_category ON favorite_folders(category_id)`,
 		`CREATE TABLE IF NOT EXISTS recent_plays (
 			user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 			track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
@@ -198,7 +223,39 @@ func (s *Store) Migrate(ctx context.Context) error {
 			return fmt.Errorf("migrate: %w", err)
 		}
 	}
+	// Older databases predate favorite categories: add the nullable column in place.
+	if err := ensureColumn(ctx, tx, "favorites", "category_id",
+		`ALTER TABLE favorites ADD COLUMN category_id INTEGER REFERENCES favorite_categories(id) ON DELETE SET NULL`); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_favorites_category ON favorites(category_id)`); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
 	return tx.Commit()
+}
+
+func ensureColumn(ctx context.Context, tx *sql.Tx, table, column, ddl string) error {
+	rows, err := tx.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, ctype string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+			return err
+		}
+		if strings.EqualFold(name, column) {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, ddl)
+	return err
 }
 
 func (s *Store) GetMeta(ctx context.Context, key string) (string, error) {

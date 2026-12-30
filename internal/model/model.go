@@ -44,6 +44,7 @@ type Track struct {
 	CoverURL       string `json:"cover_url"`
 	HasLyrics      bool   `json:"has_lyrics"`
 	Favorite       bool   `json:"favorite"`
+	CategoryID     *int64 `json:"category_id,omitempty"`
 	NeedsTranscode bool   `json:"needs_transcode"`
 
 	// CoverID is used internally to build CoverURL and is never serialized.
@@ -70,6 +71,8 @@ type Album struct {
 	DurationMS  int64  `json:"duration_ms"`
 	Genre       string `json:"genre"`
 	CreatedAt   int64  `json:"created_at"`
+	Favorite    bool   `json:"favorite"`
+	CategoryID  *int64 `json:"category_id,omitempty"`
 
 	CoverID *int64 `json:"-"`
 }
@@ -102,8 +105,26 @@ type Folder struct {
 	DirectCount int    `json:"direct_count"`
 	TotalCount  int    `json:"total_count"`
 	ChildCount  int    `json:"child_count"`
+	Favorite    bool   `json:"favorite"`
+	CategoryID  *int64 `json:"category_id,omitempty"`
 
 	CoverID *int64 `json:"-"`
+}
+
+// FavoriteCategory is a folder inside the personal favorites: either the
+// built-in default one (ID 0, IsDefault) or a user-created category. Every
+// favorited track, album or folder belongs to exactly one category; items
+// without a category_id live in the default one.
+type FavoriteCategory struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Position    int    `json:"position"`
+	CreatedAt   int64  `json:"created_at"`
+	IsDefault   bool   `json:"is_default,omitempty"`
+	TrackCount  int    `json:"track_count"`
+	AlbumCount  int    `json:"album_count"`
+	FolderCount int    `json:"folder_count"`
+	ItemCount   int    `json:"item_count"`
 }
 
 type Breadcrumb struct {
@@ -164,12 +185,14 @@ type LibraryStats struct {
 }
 
 type HomeResponse struct {
-	Stats          LibraryStats `json:"stats"`
-	Recent         []Track      `json:"recent"`
-	Favorites      []Track      `json:"favorites"`
-	FavoriteAlbums []Album      `json:"favorite_albums"`
-	RecentAlbums   []Album      `json:"recent_albums"`
-	Scan           ScanStatus   `json:"scan"`
+	Stats              LibraryStats       `json:"stats"`
+	Recent             []Track            `json:"recent"`
+	Favorites          []Track            `json:"favorites"`
+	FavoriteAlbums     []Album            `json:"favorite_albums"`
+	FavoriteFolders    []Folder           `json:"favorite_folders"`
+	FavoriteCategories []FavoriteCategory `json:"favorite_categories"`
+	RecentAlbums       []Album            `json:"recent_albums"`
+	Scan               ScanStatus         `json:"scan"`
 }
 
 type SearchResponse struct {

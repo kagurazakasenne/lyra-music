@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  CalendarDays, Check, Heart, Headphones, KeyRound, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2, Users,
+  CalendarDays, Check, FolderOpen, Heart, Headphones, Inbox, KeyRound, LoaderCircle, MoreHorizontal, Pencil, Plus, ShieldCheck, Trash2, Users,
 } from 'lucide-react';
 import { api } from '../api';
-import type { ProfileResponse, User, UserStats } from '../types';
+import type { Album, FavoriteCategory, FavoriteKind, Folder, ProfileResponse, User, UserStats } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { usePlayer } from '../context/PlayerContext';
 import { useToast } from '../context/ToastContext';
@@ -12,10 +12,12 @@ import { avatarGradient, formatDate, initials } from '../lib/format';
 import { Artwork } from '../components/Artwork';
 import { PlayActions } from '../components/PlayActions';
 import { TrackTable } from '../components/TrackTable';
-import { AlbumCard, ArtistCard } from '../components/Cards';
+import { AlbumCard, ArtistCard, FolderCard } from '../components/Cards';
 import { SectionHeader } from '../components/SectionHeader';
 import { EmptyState } from '../components/EmptyState';
+import { Menu } from '../components/Menu';
 import { Modal } from '../components/Modal';
+import { CategoryPicker, categoryDisplayName, splitCategories } from '../components/CategoryPicker';
 
 const HUES = [14, 28, 44, 92, 152, 190, 218, 264, 304, 338];
 
@@ -347,16 +349,150 @@ function ProfileHeader({ user, stats, onEdit, onPassword, onMembers }: { user: U
   );
 }
 
+function CategoryNameModal({
+  open, mode, initialName, onClose, onSubmit,
+}: {
+  open: boolean;
+  mode: 'create' | 'rename';
+  initialName: string;
+  onClose: () => void;
+  onSubmit: (name: string) => Promise<void>;
+}) {
+  const [name, setName] = useState(initialName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setName(initialName);
+      setError('');
+      setBusy(false);
+    }
+  }, [open, initialName]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('分类名称不能为空');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await onSubmit(trimmed);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={mode === 'create' ? '新建收藏分类' : '重命名分类'}
+      description="用分类整理收藏的歌曲、整张专辑和整个文件夹，只有你自己能看到。"
+      size="sm"
+    >
+      <form className="form-stack" onSubmit={submit}>
+        <label className="field">
+          <span className="field__label">分类名称 <em>{name.trim().length}/24</em></span>
+          <div className="field__control">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={24}
+              placeholder="例如：深夜循环、华语经典"
+              data-autofocus
+            />
+          </div>
+        </label>
+        {error && <div className="inline-error" role="alert">{error}</div>}
+        <div className="form-actions">
+          <button type="button" className="btn btn--secondary" onClick={onClose}>取消</button>
+          <button type="submit" className="btn btn--primary" disabled={busy || !name.trim()}>
+            {busy && <LoaderCircle size={16} className="spin" />}
+            {mode === 'create' ? '创建分类' : '保存名称'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function DeleteCategoryModal({
+  target, defaultName, onClose, onConfirm,
+}: {
+  target: FavoriteCategory | null;
+  defaultName: string;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (target) {
+      setBusy(false);
+      setError('');
+    }
+  }, [target]);
+
+  const confirm = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除失败');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={!!target} onClose={onClose} title="删除收藏分类" size="sm">
+      <div className="form-stack">
+        <p className="confirm-text">
+          确定删除分类「<strong>{target?.name}</strong>」吗？分类里的 {target?.item_count ?? 0} 项收藏不会被删除，只会回到「{defaultName}」。
+        </p>
+        {error && <div className="inline-error" role="alert">{error}</div>}
+        <div className="form-actions">
+          <button type="button" className="btn btn--secondary" onClick={onClose}>取消</button>
+          <button type="button" className="btn btn--danger" disabled={busy} onClick={() => void confirm()}>
+            {busy && <LoaderCircle size={16} className="spin" />} 删除分类
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function ProfilePage() {
   const { user, setUser } = useAuth();
   const player = usePlayer();
-  const { version: favVersion } = useFavorites();
+  const { success } = useToast();
+  const {
+    version: favVersion, categories,
+    favoriteAlbum, toggleAlbumFavorite, toggleFolderFavorite,
+    createCategory, renameCategory, deleteCategory,
+  } = useFavorites();
   const [data, setData] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [filter, setFilter] = useState<'all' | number>('all');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<FavoriteCategory | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FavoriteCategory | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<{ kind: FavoriteKind; id: number; title: string; categoryId: number | null } | null>(null);
   const favRef = useRef(favVersion);
 
   const load = useCallback(async (silent = false) => {
@@ -383,6 +519,12 @@ export function ProfilePage() {
     }
   }, [favVersion, load]);
 
+  useEffect(() => {
+    if (typeof filter === 'number' && filter !== 0 && !categories.some((c) => c.id === filter)) {
+      setFilter('all');
+    }
+  }, [categories, filter]);
+
   if (loading && !data) {
     return (
       <div className="page">
@@ -401,7 +543,101 @@ export function ProfilePage() {
   }
 
   const profileUser = data.user;
-  const label = '我的收藏';
+  const allTracks = data.tracks;
+  const allAlbums = data.albums;
+  const allFolders = data.folders ?? [];
+  const totalCount = allTracks.length + allAlbums.length + allFolders.length;
+  const { def: defaultCategory, custom: customCategories } = splitCategories(categories);
+  const defaultName = defaultCategory?.name || '默认收藏夹';
+  const inFilter = (categoryId?: number) => {
+    if (filter === 'all') return true;
+    return (categoryId ?? 0) === filter;
+  };
+  const tracks = allTracks.filter((t) => inFilter(t.category_id));
+  const albums = allAlbums.filter((a) => inFilter(a.category_id));
+  const folders = allFolders.filter((f) => inFilter(f.category_id));
+  // Items without an explicit category_id live in the built-in default category (id 0).
+  const defaultCount = allTracks.filter((t) => t.category_id == null).length
+    + allAlbums.filter((a) => a.category_id == null).length
+    + allFolders.filter((f) => f.category_id == null).length;
+  const activeCategory = typeof filter === 'number' ? categories.find((c) => c.id === filter) ?? null : null;
+  const activeCustom = activeCategory && activeCategory.id !== 0 && !activeCategory.is_default ? activeCategory : null;
+  const filtering = filter !== 'all';
+  const filteredEmpty = tracks.length === 0 && albums.length === 0 && folders.length === 0;
+  const label = filter === 'all' ? '我的收藏' : `我的收藏 · ${activeCategory?.name ?? defaultName}`;
+
+  const submitCreate = async (name: string) => {
+    const cat = await createCategory(name);
+    success(`已新建分类「${cat.name}」`);
+    setFilter(cat.id);
+  };
+
+  const submitRename = async (name: string) => {
+    if (!renameTarget) return;
+    await renameCategory(renameTarget.id, name);
+    success('分类已重命名');
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteCategory(deleteTarget.id);
+    success(`分类已删除，收藏已回到「${defaultName}」`);
+  };
+
+  const toggleAlbum = async (album: Album) => {
+    if (!album.favorite) {
+      // Collected-by-hearts album: hearting it explicitly opens the category picker.
+      favoriteAlbum(album);
+      return;
+    }
+    const ok = await toggleAlbumFavorite(album);
+    if (ok) success('已取消收藏专辑');
+  };
+
+  const toggleFolder = async (folder: Folder) => {
+    const ok = await toggleFolderFavorite(folder);
+    if (ok) success(folder.favorite ? '已取消收藏文件夹' : '已收藏整个文件夹');
+  };
+
+  const albumActions = (album: Album) => (
+    <Menu
+      label={`${album.title} 的更多操作`}
+      button={<MoreHorizontal size={16} />}
+      buttonClassName="icon-btn icon-btn--sm card-menu-btn"
+      items={[
+        {
+          label: '移动到分类…',
+          icon: <FolderOpen size={16} />,
+          onClick: () => setPickerTarget({ kind: 'album', id: album.id, title: album.title, categoryId: album.category_id ?? null }),
+        },
+        {
+          label: album.favorite ? '取消收藏专辑' : '收藏整张专辑',
+          icon: <Heart size={16} fill={album.favorite ? 'currentColor' : 'none'} />,
+          onClick: () => void toggleAlbum(album),
+        },
+      ]}
+    />
+  );
+
+  const folderActions = (folder: Folder) => (
+    <Menu
+      label={`${folder.name} 的更多操作`}
+      button={<MoreHorizontal size={16} />}
+      buttonClassName="icon-btn icon-btn--sm card-menu-btn"
+      items={[
+        {
+          label: '移动到分类…',
+          icon: <FolderOpen size={16} />,
+          onClick: () => setPickerTarget({ kind: 'folder', id: folder.id, title: folder.name, categoryId: folder.category_id ?? null }),
+        },
+        {
+          label: '取消收藏文件夹',
+          icon: <Heart size={16} fill="currentColor" />,
+          onClick: () => void toggleFolder(folder),
+        },
+      ]}
+    />
+  );
 
   return (
     <div className="page profile-page">
@@ -413,59 +649,163 @@ export function ProfilePage() {
         onMembers={() => setMembersOpen(true)}
       />
 
-      <section className="detail-section">
+      <section className="detail-section fav-hub">
         <SectionHeader
-          title="收藏的歌曲"
-          subtitle={`${data.tracks.length} 首`}
+          title="收藏分类"
+          subtitle={filtering ? `正在查看「${activeCategory?.name ?? defaultName}」` : `共 ${totalCount} 项收藏，可按分类整理`}
           action={
-            data.tracks.length > 0 ? (
-              <PlayActions
-                size="sm"
-                onOrder={() => player.playCollection(data.tracks, 0, { shuffle: false, label })}
-                onShuffle={() => player.playCollection(data.tracks, 0, { shuffle: true, label })}
-              />
-            ) : undefined
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => setCreateOpen(true)}>
+              <Plus size={15} /> 新建分类
+            </button>
           }
         />
-        {data.tracks.length > 0 ? (
-          <TrackTable
-            tracks={data.tracks}
-            showAlbum
-            onPlay={(i) => player.playCollection(data.tracks, i, { shuffle: false, label })}
-          />
-        ) : (
-          <EmptyState
-            compact
-            icon={<Heart size={26} />}
-            title="还没有收藏歌曲"
-            description="在任意歌曲旁点击心形图标，它就会出现在你的个人主页。"
-          />
-        )}
-      </section>
-
-      <section className="detail-section">
-        <SectionHeader title="收藏的专辑" subtitle={`${data.albums.length} 张`} />
-        {data.albums.length > 0 ? (
-          <div className="card-grid">
-            {data.albums.map((album) => <AlbumCard key={album.id} album={album} />)}
+        <div className="fav-cats" role="tablist" aria-label="收藏分类">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'all'}
+            className={`fav-cat ${filter === 'all' ? 'is-active' : ''}`}
+            onClick={() => setFilter('all')}
+          >
+            <span>全部</span><em>{totalCount}</em>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 0}
+            data-cat="default"
+            className={`fav-cat fav-cat--default ${filter === 0 ? 'is-active' : ''}`}
+            onClick={() => setFilter(0)}
+          >
+            <Inbox size={13} /><span>{defaultName}</span><em>{defaultCount}</em>
+          </button>
+          {customCategories.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === c.id}
+              className={`fav-cat fav-cat--custom ${filter === c.id ? 'is-active' : ''}`}
+              onClick={() => setFilter(c.id)}
+            >
+              <FolderOpen size={13} /><span>{c.name}</span><em>{c.item_count}</em>
+            </button>
+          ))}
+        </div>
+        {activeCustom && (
+          <div className="fav-cat-tools">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRenameTarget(activeCustom)}>
+              <Pencil size={14} /> 重命名
+            </button>
+            <button type="button" className="btn btn--ghost btn--sm fav-cat-tools__danger" onClick={() => setDeleteTarget(activeCustom)}>
+              <Trash2 size={14} /> 删除分类
+            </button>
           </div>
-        ) : (
-          <EmptyState compact icon={<Artwork seed="empty-album" rounded="lg" size="sm" />} title="还没有收藏的专辑" description="收藏专辑里的任意一首歌，这张专辑就会出现在这里。" />
+        )}
+        {customCategories.length === 0 && (
+          <p className="fav-hub__hint">
+            还没有自建分类。收藏时没选分类的内容都会放进「{defaultName}」；也可以点「新建分类」，把收藏的歌曲、整张专辑或整个文件夹按心情再细分。
+          </p>
         )}
       </section>
 
-      <section className="detail-section">
-        <SectionHeader title="收藏的歌手" subtitle={`${data.artists.length} 位`} />
-        {data.artists.length > 0 ? (
-          <div className="card-grid card-grid--artists">
-            {data.artists.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}
-          </div>
-        ) : (
-          <EmptyState compact icon={<Users size={26} />} title="还没有收藏的歌手" description="收藏某位歌手的歌曲后，这里会自动汇总。" />
-        )}
-      </section>
+      {filtering && filteredEmpty ? (
+        <EmptyState
+          compact
+          icon={<FolderOpen size={26} />}
+          title={`「${activeCategory?.name ?? defaultName}」里还没有收藏`}
+          description="在歌曲、专辑或文件夹的「⋯」菜单里选择「移动到分类…」，就能把收藏归到这里。"
+        />
+      ) : (
+        <>
+          {(!filtering || tracks.length > 0) && (
+            <section className="detail-section">
+              <SectionHeader
+                title="收藏的歌曲"
+                subtitle={`${tracks.length} 首`}
+                action={
+                  tracks.length > 0 ? (
+                    <PlayActions
+                      size="sm"
+                      onOrder={() => player.playCollection(tracks, 0, { shuffle: false, label })}
+                      onShuffle={() => player.playCollection(tracks, 0, { shuffle: true, label })}
+                    />
+                  ) : undefined
+                }
+              />
+              {tracks.length > 0 ? (
+                <TrackTable
+                  tracks={tracks}
+                  showAlbum
+                  onPlay={(i) => player.playCollection(tracks, i, { shuffle: false, label })}
+                />
+              ) : (
+                <EmptyState
+                  compact
+                  icon={<Heart size={26} />}
+                  title="还没有收藏歌曲"
+                  description="在任意歌曲旁点击心形图标，它就会出现在你的个人主页。"
+                />
+              )}
+            </section>
+          )}
 
-      <p className="profile-note"><ShieldCheck size={15} /> 收藏、最近播放与个人资料按账号隔离保存；其他成员看不到你的收藏。</p>
+          {(!filtering || albums.length > 0) && (
+            <section className="detail-section">
+              <SectionHeader title="收藏的专辑" subtitle={`${albums.length} 张`} />
+              {albums.length > 0 ? (
+                <div className="card-grid">
+                  {albums.map((album) => (
+                    <AlbumCard
+                      key={album.id}
+                      album={album}
+                      actions={albumActions(album)}
+                      badge={album.favorite ? <span className="cat-pill"><Inbox size={11} />{categoryDisplayName(categories, album.category_id)}</span> : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState compact icon={<Artwork seed="empty-album" rounded="lg" size="sm" />} title="还没有收藏的专辑" description="在专辑页面点击「收藏整张专辑」，或收藏专辑里的任意一首歌，都会汇总到这里。" />
+              )}
+            </section>
+          )}
+
+          {(!filtering || folders.length > 0) && (
+            <section className="detail-section">
+              <SectionHeader title="收藏的文件夹" subtitle={`${folders.length} 个`} />
+              {folders.length > 0 ? (
+                <div className="card-grid">
+                  {folders.map((folder) => (
+                    <FolderCard
+                      key={folder.id}
+                      folder={folder}
+                      actions={folderActions(folder)}
+                      badge={<span className="cat-pill"><Inbox size={11} />{categoryDisplayName(categories, folder.category_id)}</span>}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState compact icon={<FolderOpen size={26} />} title="还没有收藏的文件夹" description="在文件夹页面点击「收藏整个文件夹」，它会出现在这里，也会展示在首页。" />
+              )}
+            </section>
+          )}
+
+          {!filtering && (
+            <section className="detail-section">
+              <SectionHeader title="收藏的歌手" subtitle={`${data.artists.length} 位`} />
+              {data.artists.length > 0 ? (
+                <div className="card-grid card-grid--artists">
+                  {data.artists.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}
+                </div>
+              ) : (
+                <EmptyState compact icon={<Users size={26} />} title="还没有收藏的歌手" description="收藏某位歌手的歌曲后，这里会自动汇总。" />
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      <p className="profile-note"><ShieldCheck size={15} /> 收藏、分类、最近播放与个人资料按账号隔离保存；其他成员看不到你的收藏。</p>
 
       <EditProfileModal
         open={editOpen}
@@ -478,6 +818,35 @@ export function ProfilePage() {
       />
       <PasswordModal open={pwdOpen} onClose={() => setPwdOpen(false)} />
       {profileUser.role === 'admin' && <MembersModal open={membersOpen} onClose={() => setMembersOpen(false)} currentUser={profileUser} />}
+
+      <CategoryNameModal
+        open={createOpen}
+        mode="create"
+        initialName=""
+        onClose={() => setCreateOpen(false)}
+        onSubmit={submitCreate}
+      />
+      <CategoryNameModal
+        open={!!renameTarget}
+        mode="rename"
+        initialName={renameTarget?.name ?? ''}
+        onClose={() => setRenameTarget(null)}
+        onSubmit={submitRename}
+      />
+      <DeleteCategoryModal
+        target={deleteTarget}
+        defaultName={defaultName}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+      />
+      <CategoryPicker
+        open={!!pickerTarget}
+        onClose={() => setPickerTarget(null)}
+        kind={pickerTarget?.kind ?? 'album'}
+        refId={pickerTarget?.id ?? null}
+        refTitle={pickerTarget?.title}
+        currentCategoryId={pickerTarget?.categoryId ?? null}
+      />
     </div>
   );
 }

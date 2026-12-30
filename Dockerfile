@@ -34,7 +34,7 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/lyra ./cmd/lyra
 # ---------------------------------------------------------------------------
 FROM alpine:3.22
 
-ARG VERSION=1.1.0
+ARG VERSION=1.2.0
 
 LABEL org.opencontainers.image.title="Lyra" \
       org.opencontainers.image.description="Quiet, beautiful home music library for fnOS / NAS" \

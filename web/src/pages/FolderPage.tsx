@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, FolderOpen, Home, LoaderCircle } from 'lucide-react';
+import { ChevronRight, FolderOpen, Heart, Home, LoaderCircle } from 'lucide-react';
 import { api } from '../api';
 import type { FolderDetail, Track } from '../types';
 import { usePlayer } from '../context/PlayerContext';
+import { useFavorites } from '../context/FavoritesContext';
 import { useToast } from '../context/ToastContext';
 import { Artwork } from '../components/Artwork';
 import { PlayActions } from '../components/PlayActions';
@@ -15,12 +16,14 @@ import { EmptyState } from '../components/EmptyState';
 export function FolderPage() {
   const { id } = useParams();
   const player = usePlayer();
-  const { error: toastError } = useToast();
+  const { success, error: toastError } = useToast();
+  const { isFolderFavorite, favoriteFolder, toggleFolderFavorite } = useFavorites();
   const [data, setData] = useState<FolderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notScanned, setNotScanned] = useState(false);
   const [fatal, setFatal] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [favBusy, setFavBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,6 +100,24 @@ export function FolderPage() {
   }
 
   const { folder, breadcrumbs, children, tracks } = data;
+  const isRoot = folder.path === '';
+  const fav = isFolderFavorite(folder.id);
+
+  const toggleFav = async () => {
+    if (favBusy || isRoot) return;
+    if (!fav) {
+      // Hearting opens the category picker; the toast comes from the picker once filed.
+      favoriteFolder(folder);
+      return;
+    }
+    setFavBusy(true);
+    try {
+      const ok = await toggleFolderFavorite(folder);
+      if (ok) success('已取消收藏文件夹');
+    } finally {
+      setFavBusy(false);
+    }
+  };
 
   return (
     <div className="page folder-page">
@@ -126,12 +147,27 @@ export function FolderPage() {
             {folder.child_count > 0 ? ` · ${folder.child_count} 个子文件夹` : ''}
             {folder.path ? ` · /${folder.path}` : ' · 根目录'}
           </p>
-          <PlayActions
-            size="lg"
-            onOrder={() => void playFolder(false)}
-            onShuffle={() => void playFolder(true)}
-            disabled={folder.total_count === 0 || busy !== null}
-          />
+          <div className="detail-actions">
+            <PlayActions
+              size="lg"
+              onOrder={() => void playFolder(false)}
+              onShuffle={() => void playFolder(true)}
+              disabled={folder.total_count === 0 || busy !== null}
+            />
+            {!isRoot && (
+              <button
+                type="button"
+                className={`btn btn--secondary btn--lg fav-toggle ${fav ? 'is-active' : ''}`}
+                aria-pressed={fav}
+                disabled={favBusy}
+                onClick={() => void toggleFav()}
+                title={fav ? '取消收藏整个文件夹' : '收藏整个文件夹'}
+              >
+                <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
+                {fav ? '已收藏文件夹' : '收藏整个文件夹'}
+              </button>
+            )}
+          </div>
           {folder.child_count > 0 && (
             <p className="detail-hint">「顺序播放 / 随机播放」会播放整个文件夹及其所有子文件夹中的 {folder.total_count} 首歌曲。</p>
           )}

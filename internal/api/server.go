@@ -71,6 +71,11 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/auth/change-password", s.authed(s.handleChangePassword))
 	m.HandleFunc("GET /api/me/profile", s.authed(s.handleProfile))
 	m.HandleFunc("GET /api/me/favorites/ids", s.authed(s.handleFavoriteIDs))
+	m.HandleFunc("GET /api/me/favorite-categories", s.authed(s.handleFavoriteCategories))
+	m.HandleFunc("POST /api/me/favorite-categories", s.authed(s.handleCreateFavoriteCategory))
+	m.HandleFunc("PATCH /api/me/favorite-categories/{id}", s.authed(s.handleRenameFavoriteCategory))
+	m.HandleFunc("DELETE /api/me/favorite-categories/{id}", s.authed(s.handleDeleteFavoriteCategory))
+	m.HandleFunc("PUT /api/me/favorites/{kind}/{id}/category", s.authed(s.handleSetFavoriteCategory))
 	m.HandleFunc("POST /api/me/recent", s.authed(s.handleRecordPlay))
 
 	m.HandleFunc("GET /api/users", s.admin(s.handleListUsers))
@@ -91,6 +96,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/folders/root", s.authed(s.handleRootFolder))
 	m.HandleFunc("GET /api/folders/{id}", s.authed(s.handleFolder))
 	m.HandleFunc("GET /api/folders/{id}/tracks", s.authed(s.handleFolderTracks))
+	m.HandleFunc("PUT /api/folders/{id}/favorite", s.authed(s.handleAddFolderFavorite))
+	m.HandleFunc("DELETE /api/folders/{id}/favorite", s.authed(s.handleRemoveFolderFavorite))
 
 	m.HandleFunc("GET /api/tracks", s.authed(s.handleTracks))
 	m.HandleFunc("GET /api/tracks/{id}", s.authed(s.handleTrackDetail))
@@ -100,6 +107,8 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /api/albums", s.authed(s.handleAlbums))
 	m.HandleFunc("GET /api/albums/{id}", s.authed(s.handleAlbum))
+	m.HandleFunc("PUT /api/albums/{id}/favorite", s.authed(s.handleAddAlbumFavorite))
+	m.HandleFunc("DELETE /api/albums/{id}/favorite", s.authed(s.handleRemoveAlbumFavorite))
 	m.HandleFunc("GET /api/artists", s.authed(s.handleArtists))
 	m.HandleFunc("GET /api/artists/{id}", s.authed(s.handleArtist))
 	m.HandleFunc("GET /api/genres", s.authed(s.handleGenres))

@@ -42,8 +42,19 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request, u model.User
 		writeError(w, http.StatusInternalServerError, "无法读取专辑")
 		return
 	}
+	favFolders, err := s.db.ListFavoriteFolders(ctx, u.ID, 8)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
+	favCats, err := s.db.ListFavoriteCategories(ctx, u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
 	writeJSON(w, http.StatusOK, model.HomeResponse{
-		Stats: stats, Recent: recent, Favorites: favs, FavoriteAlbums: favAlbums, RecentAlbums: recentAlbums, Scan: s.scanner.Status(),
+		Stats: stats, Recent: recent, Favorites: favs, FavoriteAlbums: favAlbums, FavoriteFolders: favFolders,
+		FavoriteCategories: favCats, RecentAlbums: recentAlbums, Scan: s.scanner.Status(),
 	})
 }
 
@@ -95,6 +106,14 @@ func (s *Server) folderDetail(r *http.Request, u model.User, f model.Folder) (fo
 	tracks, err := s.db.ListFolderDirectTracks(ctx, u.ID, f.ID)
 	if err != nil {
 		return folderDetailResponse{}, err
+	}
+	if f.Path != "" {
+		fav, cat, err := s.db.FolderFavoriteState(ctx, u.ID, f.ID)
+		if err != nil {
+			return folderDetailResponse{}, err
+		}
+		f.Favorite = fav
+		f.CategoryID = cat
 	}
 	return folderDetailResponse{Folder: f, Breadcrumbs: crumbs, Children: children, Tracks: tracks}, nil
 }
@@ -227,12 +246,20 @@ func (s *Server) handleAddFavorite(w http.ResponseWriter, r *http.Request, u mod
 		writeError(w, http.StatusBadRequest, "无效的歌曲")
 		return
 	}
-	if err := s.db.AddFavorite(r.Context(), u.ID, id); err != nil {
-		if store.NotFound(err) {
+	catID, err := decodeOptionalCategoryID(w, r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.db.AddFavorite(r.Context(), u.ID, id, catID); err != nil {
+		switch {
+		case errors.Is(err, store.ErrCategoryNotFound):
+			writeError(w, http.StatusNotFound, "分类不存在")
+		case store.NotFound(err):
 			writeError(w, http.StatusNotFound, "歌曲不存在")
-			return
+		default:
+			writeError(w, http.StatusInternalServerError, "收藏失败")
 		}
-		writeError(w, http.StatusInternalServerError, "收藏失败")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -280,6 +307,13 @@ func (s *Server) handleAlbum(w http.ResponseWriter, r *http.Request, u model.Use
 		writeError(w, http.StatusInternalServerError, "无法读取专辑")
 		return
 	}
+	fav, cat, err := s.db.AlbumFavoriteState(r.Context(), u.ID, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取专辑")
+		return
+	}
+	album.Favorite = fav
+	album.CategoryID = cat
 	tracks, err := s.db.ListAlbumTracks(r.Context(), u.ID, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "无法读取专辑歌曲")

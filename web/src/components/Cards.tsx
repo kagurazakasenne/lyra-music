@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import type { Album, Artist, Folder, Genre, Track } from '../types';
 import { api } from '../api';
@@ -7,12 +8,13 @@ import { PlayActions } from './PlayActions';
 import { useCollectionPlay } from '../hooks/usePlayCollection';
 import { formatDuration } from '../lib/format';
 
-export function AlbumCard({ album }: { album: Album }) {
+export function AlbumCard({ album, actions, badge }: { album: Album; actions?: ReactNode; badge?: ReactNode }) {
   const { play, busy } = useCollectionPlay();
   const key = `album-${album.id}`;
   const load = () => api<{ album: Album; tracks: Track[] }>(`/albums/${album.id}`).then((r) => r.tracks);
   return (
     <article className="media-card">
+      {actions && <div className="media-card__actions">{actions}</div>}
       <Link to={`/albums/${album.id}`} className="media-card__link" aria-label={`${album.title}，${album.album_artist}`}>
         <div className="media-card__art">
           <Artwork src={album.cover_url} seed={`${album.title}-${album.album_artist}`} rounded="lg" />
@@ -27,6 +29,7 @@ export function AlbumCard({ album }: { album: Album }) {
         <div className="media-card__meta">
           <div className="media-card__title">{album.title}</div>
           <div className="media-card__sub">{[album.album_artist, album.year || null].filter(Boolean).join(' · ')}</div>
+          {badge && <div className="media-card__badge">{badge}</div>}
         </div>
       </Link>
     </article>
@@ -59,12 +62,13 @@ export function ArtistCard({ artist }: { artist: Artist }) {
   );
 }
 
-export function FolderCard({ folder }: { folder: Folder }) {
+export function FolderCard({ folder, actions, badge }: { folder: Folder; actions?: ReactNode; badge?: ReactNode }) {
   const { play, busy } = useCollectionPlay();
   const key = `folder-${folder.id}`;
   const load = () => api<{ tracks: Track[] }>(`/folders/${folder.id}/tracks`).then((r) => r.tracks);
   return (
     <article className="media-card media-card--folder">
+      {actions && <div className="media-card__actions">{actions}</div>}
       <Link to={`/folders/${folder.id}`} className="media-card__link" aria-label={`${folder.name} 文件夹`}>
         <div className="media-card__art">
           <Artwork src={folder.cover_url} seed={folder.path || folder.name} rounded="lg" />
@@ -82,6 +86,7 @@ export function FolderCard({ folder }: { folder: Folder }) {
           <div className="media-card__sub">
             {folder.total_count} 首{folder.child_count > 0 ? ` · ${folder.child_count} 个子文件夹` : ''}
           </div>
+          {badge && <div className="media-card__badge">{badge}</div>}
         </div>
       </Link>
     </article>

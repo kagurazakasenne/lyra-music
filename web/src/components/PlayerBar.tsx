@@ -14,7 +14,7 @@ interface PlayerBarProps {
 
 export function PlayerBar({ onOpenNowPlaying, onOpenQueue }: PlayerBarProps) {
   const player = usePlayer();
-  const { isFavorite, toggleFavorite } = useFavorites();
+  const { isFavorite, favoriteTrack } = useFavorites();
   const current = player.current;
   const dur = player.duration || (current ? current.duration_ms / 1000 : 0);
   const pct = dur > 0 ? Math.min(100, (player.currentTime / dur) * 100) : 0;
@@ -54,7 +54,7 @@ export function PlayerBar({ onOpenNowPlaying, onOpenQueue }: PlayerBarProps) {
         <button
           type="button"
           className={`icon-btn icon-btn--sm heart-btn player-heart ${fav ? 'is-fav' : ''}`}
-          onClick={() => void toggleFavorite(current)}
+          onClick={() => favoriteTrack(current)}
           aria-label={fav ? '取消收藏' : '收藏'}
           aria-pressed={fav}
         >

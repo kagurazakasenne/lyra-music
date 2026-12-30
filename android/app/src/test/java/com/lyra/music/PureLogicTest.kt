@@ -1,11 +1,25 @@
 package com.lyra.music
 
 import com.lyra.music.core.AddressParser
+import com.lyra.music.core.ApiJson
 import com.lyra.music.core.CtrSeek
+import com.lyra.music.core.FavoriteIdsResponse
+import com.lyra.music.core.HomeResponse
 import com.lyra.music.core.Lrc
 import com.lyra.music.core.fingerprintOf
 import com.lyra.music.core.normalizeFingerprint
 import com.lyra.music.core.sameFingerprint
+import com.lyra.music.core.FavoriteCategory
+import com.lyra.music.ui.FavFilter
+import com.lyra.music.ui.categoryDisplayName
+import com.lyra.music.ui.categoryNameError
+import com.lyra.music.ui.customCategories
+import com.lyra.music.ui.defaultCategory
+import com.lyra.music.ui.matchesFavFilter
+import com.lyra.music.ui.normalizeCategoryName
+import com.lyra.music.ui.resolveFavoriteCategoryId
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,6 +29,9 @@ import org.junit.Test
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+
+@Serializable
+private data class CategoryBody(val categoryId: Long? = null)
 
 class PureLogicTest {
 
@@ -161,5 +178,97 @@ class PureLogicTest {
         assertTrue(sameFingerprint(fp, fp.lowercase().replace(":", "")))
         assertFalse(sameFingerprint(fp, fp.dropLast(2) + "00"))
         assertFalse(sameFingerprint(fp, "short"))
+    }
+
+    // ---------------------------------------------------------------- favorites: categories & collections
+
+    @Test
+    fun categoryNameNormalizationAndValidation() {
+        assertEquals("深夜循环", normalizeCategoryName("  深夜循环  "))
+        assertEquals("a b c", normalizeCategoryName("a   b\t c"))
+        assertNull(categoryNameError(" 华语流行 "))
+        assertEquals("分类名称不能为空", categoryNameError("   "))
+        assertNull(categoryNameError("一".repeat(24)))
+        assertEquals("分类名称最多 24 个字符", categoryNameError("一".repeat(25)))
+        // Emoji are single code points but two UTF-16 chars: the limit counts code points.
+        assertNull(categoryNameError("🎵".repeat(24)))
+        assertEquals("分类名称最多 24 个字符", categoryNameError("🎵".repeat(25)))
+    }
+
+    @Test
+    fun favoriteFilterMatchesAllDefaultAndCategories() {
+        assertTrue(matchesFavFilter(null, FavFilter.All))
+        assertTrue(matchesFavFilter(3L, FavFilter.All))
+        // The default category is every favorite without an explicit category_id.
+        assertTrue(matchesFavFilter(null, FavFilter.Default))
+        assertFalse(matchesFavFilter(3L, FavFilter.Default))
+        assertTrue(matchesFavFilter(3L, FavFilter.Category(3)))
+        assertFalse(matchesFavFilter(null, FavFilter.Category(3)))
+        assertFalse(matchesFavFilter(4L, FavFilter.Category(3)))
+    }
+
+    @Test
+    fun defaultCategoryIsDetectedAndNamed() {
+        val cats = listOf(
+            FavoriteCategory(id = 0, name = "默认收藏夹", isDefault = true, itemCount = 4),
+            FavoriteCategory(id = 3, name = "深夜循环", itemCount = 2),
+        )
+        assertEquals(0L, defaultCategory(cats)?.id)
+        assertEquals(listOf(3L), customCategories(cats).map { it.id })
+        assertEquals("默认收藏夹", categoryDisplayName(cats, null))
+        assertEquals("默认收藏夹", categoryDisplayName(cats, 0))
+        assertEquals("深夜循环", categoryDisplayName(cats, 3))
+        // Fallback when the category list has not loaded yet or the id is unknown.
+        assertEquals("默认收藏夹", categoryDisplayName(emptyList(), 9))
+    }
+
+    @Test
+    fun favoriteCategoryIdZeroOrNullMeansDefault() {
+        assertNull(resolveFavoriteCategoryId(null))
+        assertNull(resolveFavoriteCategoryId(0))
+        assertNull(resolveFavoriteCategoryId(-1))
+        assertEquals(5L, resolveFavoriteCategoryId(5))
+    }
+
+    @Test
+    fun homeResponseDecodesFavoritesPayload() {
+        val raw = """
+            {"stats":{"tracks":3},
+             "favorite_albums":[{"id":5,"title":"范特西","album_artist":"周杰伦","favorite":true,"category_id":2}],
+             "favorite_folders":[{"id":7,"name":"周杰伦","total_count":9,"favorite":true}],
+             "favorite_categories":[{"id":0,"name":"默认收藏夹","is_default":true,"track_count":2,"album_count":0,"folder_count":0,"item_count":2},
+                                    {"id":2,"name":"华语","track_count":1,"album_count":1,"folder_count":1,"item_count":3}]}
+        """.trimIndent()
+        val home = ApiJson.json.decodeFromString<HomeResponse>(raw)
+        assertEquals(5L, home.favoriteAlbums.single().id)
+        assertTrue(home.favoriteAlbums.single().favorite)
+        assertEquals(2L, home.favoriteAlbums.single().categoryId)
+        assertEquals(7L, home.favoriteFolders.single().id)
+        assertEquals(9, home.favoriteFolders.single().totalCount)
+        assertEquals(2, home.favoriteCategories.size)
+        assertTrue(home.favoriteCategories.first().isDefault)
+        assertEquals("默认收藏夹", home.favoriteCategories.first().name)
+        assertEquals(2, home.favoriteCategories.first().itemCount)
+        assertEquals(3, home.favoriteCategories.last().itemCount)
+        // Absent fields keep their defaults so an older server payload still decodes.
+        assertTrue(home.recent.isEmpty())
+    }
+
+    @Test
+    fun favoriteIdsDecodesAlbumAndFolderIds() {
+        val ids = ApiJson.json.decodeFromString<FavoriteIdsResponse>("""{"ids":[1,2],"album_ids":[3],"folder_ids":[4,5]}""")
+        assertEquals(listOf(1L, 2L), ids.ids)
+        assertEquals(listOf(3L), ids.albumIds)
+        assertEquals(listOf(4L, 5L), ids.folderIds)
+        // Older servers only send track ids.
+        val old = ApiJson.json.decodeFromString<FavoriteIdsResponse>("""{"ids":[9]}""")
+        assertEquals(listOf(9L), old.ids)
+        assertTrue(old.albumIds.isEmpty() && old.folderIds.isEmpty())
+    }
+
+    @Test
+    fun setCategoryBodyOmitsNullSoServerTreatsItAsDefault() {
+        assertEquals("""{"category_id":7}""", ApiJson.json.encodeToString(CategoryBody(7)))
+        assertEquals("{}", ApiJson.json.encodeToString(CategoryBody(null)))
     }
 }

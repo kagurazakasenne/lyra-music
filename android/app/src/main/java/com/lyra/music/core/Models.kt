@@ -47,6 +47,7 @@ data class Track(
     val coverUrl: String = "",
     val hasLyrics: Boolean = false,
     val favorite: Boolean = false,
+    val categoryId: Long? = null,
     val needsTranscode: Boolean = false,
 )
 
@@ -97,6 +98,8 @@ data class Album(
     val durationMs: Long = 0,
     val genre: String = "",
     val createdAt: Long = 0,
+    val favorite: Boolean = false,
+    val categoryId: Long? = null,
 )
 
 @Serializable
@@ -125,7 +128,29 @@ data class Folder(
     val directCount: Int = 0,
     val totalCount: Int = 0,
     val childCount: Int = 0,
+    val favorite: Boolean = false,
+    val categoryId: Long? = null,
 )
+
+/** A user-defined folder inside the personal favorites. */
+@Serializable
+data class FavoriteCategory(
+    val id: Long = 0,
+    val name: String = "",
+    val isDefault: Boolean = false,
+    val position: Int = 0,
+    val createdAt: Long = 0,
+    val trackCount: Int = 0,
+    val albumCount: Int = 0,
+    val folderCount: Int = 0,
+    val itemCount: Int = 0,
+)
+
+@Serializable
+data class FavoriteCategoriesResponse(val categories: List<FavoriteCategory> = emptyList())
+
+@Serializable
+data class CategoryResponse(val category: FavoriteCategory = FavoriteCategory())
 
 @Serializable
 data class Breadcrumb(val id: Long = 0, val name: String = "")
@@ -165,6 +190,8 @@ data class HomeResponse(
     val recent: List<Track> = emptyList(),
     val favorites: List<Track> = emptyList(),
     val favoriteAlbums: List<Album> = emptyList(),
+    val favoriteFolders: List<Folder> = emptyList(),
+    val favoriteCategories: List<FavoriteCategory> = emptyList(),
     val recentAlbums: List<Album> = emptyList(),
     val scan: ScanStatus = ScanStatus(),
 )
@@ -207,6 +234,8 @@ data class ProfileResponse(
     val tracks: List<Track> = emptyList(),
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val folders: List<Folder> = emptyList(),
+    val favoriteCategories: List<FavoriteCategory> = emptyList(),
 )
 
 @Serializable
@@ -313,7 +342,11 @@ data class ArtistsResponse(
 data class GenresResponse(val genres: List<Genre> = emptyList())
 
 @Serializable
-data class FavoriteIdsResponse(val ids: List<Long> = emptyList())
+data class FavoriteIdsResponse(
+    val ids: List<Long> = emptyList(),
+    val albumIds: List<Long> = emptyList(),
+    val folderIds: List<Long> = emptyList(),
+)
 
 @Serializable
 data class MeResponse(val user: User = User(), val stats: UserStats = UserStats())

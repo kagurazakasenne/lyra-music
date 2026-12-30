@@ -445,6 +445,151 @@ def main():
     prof = admin.api("GET", "/api/me/profile")
     check("profile lists favorites + stats", len(prof["tracks"]) == 1 and prof["stats"]["favorites"] == 1 and len(prof["albums"]) == 1 and len(prof["artists"]) == 1, prof["stats"])
 
+    # --------------------------- favorite categories & album/folder favorites
+    section("Favorite categories, whole-album & whole-folder favorites")
+    album_summer = albums["Summer"]["id"]
+    album_fan = albums["范特西"]["id"]
+    folder_jay = jay["id"]
+    folder_sub = sub["id"]
+    root_id = root["folder"]["id"]
+
+    admin.api("PUT", f"/api/albums/{album_summer}/favorite", expect=204)
+    admin.api("PUT", f"/api/albums/{album_summer}/favorite", expect=204)  # idempotent
+    admin.api("PUT", f"/api/folders/{folder_sub}/favorite", expect=204)
+    ids_res = admin.api("GET", "/api/me/favorites/ids")
+    check("favorite ids expose album_ids and folder_ids", ids_res["album_ids"] == [album_summer] and ids_res["folder_ids"] == [folder_sub] and ids_res["ids"] == [t_flac["id"]], ids_res)
+    alb = admin.api("GET", f"/api/albums/{album_summer}")
+    check("album detail reports favorite=true", alb["album"]["favorite"] is True, alb["album"])
+    fld = admin.api("GET", f"/api/folders/{folder_sub}")
+    check("folder detail reports favorite=true", fld["folder"]["favorite"] is True, fld["folder"])
+    check("unfavorited album/folder default to favorite=false", fan["album"]["favorite"] is False and jay_detail["folder"]["favorite"] is False, (fan["album"].get("favorite"), jay_detail["folder"].get("favorite")))
+
+    st, _, _ = admin.request("PUT", "/api/albums/999999/favorite")
+    check("favoriting a missing album -> 404", st == 404, f"status={st}")
+    st, _, _ = admin.request("PUT", "/api/folders/999999/favorite")
+    check("favoriting a missing folder -> 404", st == 404, f"status={st}")
+    st, _, _ = admin.request("PUT", f"/api/folders/{root_id}/favorite")
+    check("favoriting the library root -> 400", st == 400, f"status={st}")
+    st, _, _ = admin.request("PUT", "/api/albums/abc/favorite")
+    check("favoriting with a non-numeric id -> 400", st == 400, f"status={st}")
+
+    home = admin.api("GET", "/api/home")
+    fav_album_titles = [a["title"] for a in home["favorite_albums"]]
+    check("home favorite_albums merges explicit and collected albums", "Summer" in fav_album_titles and "范特西" in fav_album_titles, fav_album_titles)
+    summer_home = next(a for a in home["favorite_albums"] if a["title"] == "Summer")
+    fan_home = next(a for a in home["favorite_albums"] if a["title"] == "范特西")
+    check("explicit album favorite flagged, collected one not", summer_home["favorite"] is True and fan_home["favorite"] is False, (summer_home.get("favorite"), fan_home.get("favorite")))
+    check("home lists favorited folder compactly", [f["id"] for f in home["favorite_folders"]] == [folder_sub] and home["favorite_folders"][0]["name"] == "Disc 2" and home["favorite_folders"][0]["favorite"] is True, home["favorite_folders"])
+    def_cat = home["favorite_categories"][0] if home["favorite_categories"] else {}
+    check("home lists the built-in default category first with counts",
+          len(home["favorite_categories"]) == 1 and def_cat.get("id") == 0 and def_cat.get("name") == "默认收藏夹" and def_cat.get("is_default") is True
+          and (def_cat.get("track_count"), def_cat.get("album_count"), def_cat.get("folder_count"), def_cat.get("item_count")) == (1, 1, 1, 3),
+          home["favorite_categories"])
+    prof = admin.api("GET", "/api/me/profile")
+    check("profile returns folders and categories", [f["id"] for f in prof["folders"]] == [folder_sub] and [c["name"] for c in prof["favorite_categories"]] == ["默认收藏夹"], (prof.get("folders"), prof.get("favorite_categories")))
+
+    created_cat = admin.api("POST", "/api/me/favorite-categories", body={"name": "  深夜循环  "}, expect=201)
+    cat1 = created_cat["category"]
+    check("category created with trimmed name", cat1["name"] == "深夜循环" and cat1["item_count"] == 0, cat1)
+    st, _, _ = admin.request("POST", "/api/me/favorite-categories", body={"name": "深夜循环"})
+    check("duplicate category name -> 409", st == 409, f"status={st}")
+    st, _, _ = admin.request("POST", "/api/me/favorite-categories", body={"name": "   "})
+    check("blank category name -> 400", st == 400, f"status={st}")
+    st, _, _ = admin.request("POST", "/api/me/favorite-categories", body={"name": "长" * 25})
+    check("category name over 24 chars -> 400", st == 400, f"status={st}")
+    cat2 = admin.api("POST", "/api/me/favorite-categories", body={"name": "通勤"}, expect=201)["category"]
+    cats = admin.api("GET", "/api/me/favorite-categories")["categories"]
+    check("categories listed as default first, then in creation order", [c["name"] for c in cats] == ["默认收藏夹", "深夜循环", "通勤"], cats)
+    st, _, _ = admin.request("POST", "/api/me/favorite-categories", body={"name": "默认收藏夹"})
+    check("cannot create a category named like the default one -> 409", st == 409, f"status={st}")
+    st, _, _ = admin.request("PATCH", "/api/me/favorite-categories/0", body={"name": "改个名"})
+    check("default category cannot be renamed -> 400", st == 400, f"status={st}")
+    st, _, _ = admin.request("DELETE", "/api/me/favorite-categories/0")
+    check("default category cannot be deleted -> 400", st == 400, f"status={st}")
+    ren = admin.api("PATCH", f"/api/me/favorite-categories/{cat2['id']}", body={"name": "上班路上"})
+    check("category renamed", ren["category"]["name"] == "上班路上", ren)
+    st, _, _ = admin.request("PATCH", f"/api/me/favorite-categories/{cat2['id']}", body={"name": "深夜循环"})
+    check("renaming to an existing name -> 409", st == 409, f"status={st}")
+    st, _, _ = admin.request("PATCH", "/api/me/favorite-categories/999999", body={"name": "x"})
+    check("renaming a missing category -> 404", st == 404, f"status={st}")
+
+    # One-call favorite + categorize (what the picker does when you heart something new).
+    admin.api("PUT", f"/api/albums/{album_summer}/favorite", body={"category_id": cat1["id"]}, expect=204)
+    alb = admin.api("GET", f"/api/albums/{album_summer}")
+    check("favoriting an album with category_id files it in one call", alb["album"]["favorite"] is True and alb["album"].get("category_id") == cat1["id"], alb["album"])
+    admin.api("PUT", f"/api/tracks/{t_flac['id']}/favorite", body={"category_id": cat1["id"]}, expect=204)
+    prof = admin.api("GET", "/api/me/profile")
+    ptrack = next(t for t in prof["tracks"] if t["id"] == t_flac["id"])
+    check("favoriting a track with category_id files it in one call", ptrack.get("category_id") == cat1["id"], ptrack.get("category_id"))
+    st, _, _ = admin.request("PUT", f"/api/tracks/{t_wma['id']}/favorite", body={"category_id": 999999})
+    check("favoriting with an unknown category -> 404", st == 404, f"status={st}")
+    check("failed favorite with unknown category left no favorite", admin.api("GET", "/api/me/favorites/ids")["ids"] == [t_flac["id"]], admin.api("GET", "/api/me/favorites/ids"))
+
+    admin.api("PUT", f"/api/me/favorites/track/{t_flac['id']}/category", body={"category_id": cat1["id"]}, expect=204)
+    admin.api("PUT", f"/api/me/favorites/album/{album_summer}/category", body={"category_id": cat1["id"]}, expect=204)
+    admin.api("PUT", f"/api/me/favorites/folder/{folder_sub}/category", body={"category_id": cat2["id"]}, expect=204)
+    admin.api("PUT", f"/api/me/favorites/album/{album_fan}/category", body={"category_id": cat2["id"]}, expect=204)  # promotes collected album
+    cats = admin.api("GET", "/api/me/favorite-categories")["categories"]
+    c1 = next(c for c in cats if c["id"] == cat1["id"])
+    c2 = next(c for c in cats if c["id"] == cat2["id"])
+    check("category counts aggregate tracks, albums and folders", (c1["track_count"], c1["album_count"], c1["folder_count"], c1["item_count"]) == (1, 1, 0, 2), c1)
+    check("second category counts", (c2["track_count"], c2["album_count"], c2["folder_count"], c2["item_count"]) == (0, 1, 1, 2), c2)
+    prof = admin.api("GET", "/api/me/profile")
+    ptrack = next(t for t in prof["tracks"] if t["id"] == t_flac["id"])
+    psummer = next(a for a in prof["albums"] if a["title"] == "Summer")
+    pfan = next(a for a in prof["albums"] if a["title"] == "范特西")
+    psub = next(f for f in prof["folders"] if f["id"] == folder_sub)
+    check("profile carries category_id on tracks, albums and folders",
+          ptrack.get("category_id") == cat1["id"] and psummer.get("category_id") == cat1["id"] and pfan.get("category_id") == cat2["id"] and pfan["favorite"] is True and psub.get("category_id") == cat2["id"],
+          (ptrack.get("category_id"), psummer.get("category_id"), pfan.get("category_id"), psub.get("category_id")))
+    home = admin.api("GET", "/api/home")
+    check("home carries favorite categories with counts", [c["name"] for c in home["favorite_categories"]] == ["默认收藏夹", "深夜循环", "上班路上"] and home["favorite_categories"][1]["item_count"] == 2 and home["favorite_categories"][0]["item_count"] == 0, home["favorite_categories"])
+    home_track = next(t for t in home["favorites"] if t["id"] == t_flac["id"])
+    check("home favorite track carries category_id", home_track.get("category_id") == cat1["id"], home_track.get("category_id"))
+
+    st, _, _ = admin.request("PUT", f"/api/me/favorites/track/{t_mp3['id']}/category", body={"category_id": cat1["id"]})
+    check("categorizing a non-favorited track -> 404", st == 404, f"status={st}")
+    st, _, _ = admin.request("PUT", f"/api/me/favorites/folder/{folder_jay}/category", body={"category_id": cat1["id"]})
+    check("categorizing a non-favorited folder -> 404", st == 404, f"status={st}")
+    st, _, _ = admin.request("PUT", f"/api/me/favorites/track/{t_flac['id']}/category", body={"category_id": 999999})
+    check("unknown category -> 404", st == 404, f"status={st}")
+    st, _, _ = admin.request("PUT", f"/api/me/favorites/artist/1/category", body={"category_id": cat1["id"]})
+    check("unsupported favorite kind -> 400", st == 400, f"status={st}")
+    st, _, _ = admin.request("PUT", "/api/me/favorites/track/abc/category", body={"category_id": cat1["id"]})
+    check("non-numeric favorite id -> 400", st == 400, f"status={st}")
+
+    # Favoriting with category_id 0 (or no category) lands in the default category.
+    admin.api("PUT", f"/api/folders/{folder_jay}/favorite", body={"category_id": 0}, expect=204)
+    prof = admin.api("GET", "/api/me/profile")
+    pjay = next(f for f in prof["folders"] if f["id"] == folder_jay)
+    check("favoriting a folder with category_id 0 uses the default category", pjay["favorite"] is True and pjay.get("category_id") is None, pjay)
+    cats = admin.api("GET", "/api/me/favorite-categories")["categories"]
+    check("default category counts uncategorized favorites", cats[0]["name"] == "默认收藏夹" and cats[0]["folder_count"] == 1 and cats[0]["item_count"] == 1, cats[0])
+    admin.api("DELETE", f"/api/folders/{folder_jay}/favorite", expect=204)
+
+    admin.api("PUT", f"/api/me/favorites/track/{t_flac['id']}/category", body={"category_id": None}, expect=204)
+    prof = admin.api("GET", "/api/me/profile")
+    ptrack = next(t for t in prof["tracks"] if t["id"] == t_flac["id"])
+    check("moving an item back to the default category clears category_id", ptrack.get("category_id") is None, ptrack.get("category_id"))
+    admin.api("PUT", f"/api/me/favorites/folder/{folder_sub}/category", body={"category_id": 0}, expect=204)
+    prof = admin.api("GET", "/api/me/profile")
+    psub = next(f for f in prof["folders"] if f["id"] == folder_sub)
+    check("assigning category_id 0 moves an item to the default category", psub.get("category_id") is None, psub.get("category_id"))
+    admin.api("DELETE", f"/api/me/favorite-categories/{cat2['id']}", expect=204)
+    prof = admin.api("GET", "/api/me/profile")
+    pfan = next(a for a in prof["albums"] if a["title"] == "范特西")
+    psub = next(f for f in prof["folders"] if f["id"] == folder_sub)
+    check("deleting a category keeps its favorites in the default category", pfan["favorite"] is True and pfan.get("category_id") is None and psub["favorite"] is True and psub.get("category_id") is None, (pfan.get("category_id"), psub.get("category_id")))
+    cats = admin.api("GET", "/api/me/favorite-categories")["categories"]
+    check("deleted category's favorites count toward the default category", cats[0]["name"] == "默认收藏夹" and (cats[0]["track_count"], cats[0]["album_count"], cats[0]["folder_count"]) == (1, 1, 1), cats[0])
+    st, _, _ = admin.request("DELETE", f"/api/me/favorite-categories/{cat2['id']}")
+    check("deleting a missing category -> 404", st == 404, f"status={st}")
+
+    admin.api("DELETE", f"/api/albums/{album_summer}/favorite", expect=204)
+    admin.api("DELETE", f"/api/folders/{folder_sub}/favorite", expect=204)
+    ids_res = admin.api("GET", "/api/me/favorites/ids")
+    check("album/folder favorites removed", ids_res["album_ids"] == [album_fan] and ids_res["folder_ids"] == [], ids_res)
+
     admin.api("POST", "/api/me/recent", body={"track_id": t_flac["id"]}, expect=204)
     time.sleep(0.05)
     admin.api("POST", "/api/me/recent", body={"track_id": t_mp3["id"]}, expect=204)
@@ -536,6 +681,30 @@ def main():
     check("member favorites are isolated", lina_home["favorites"] == [] and lina.api("GET", "/api/me/favorites/ids")["ids"] == [], lina_home["favorites"])
     lina.api("PUT", f"/api/tracks/{t_mp3['id']}/favorite", expect=204)
     check("member favorite does not leak to admin", admin.api("GET", "/api/me/favorites/ids")["ids"] == [t_flac["id"]] and lina.api("GET", "/api/me/favorites/ids")["ids"] == [t_mp3["id"]])
+    lina_cat = lina.api("POST", "/api/me/favorite-categories", body={"name": "深夜循环"}, expect=201)["category"]
+    check("same category name allowed for different users", lina_cat["name"] == "深夜循环", lina_cat)
+    check("member category does not leak to admin", [c["id"] for c in admin.api("GET", "/api/me/favorite-categories")["categories"]] == [0, cat1["id"]], admin.api("GET", "/api/me/favorite-categories")["categories"])
+    check("every member has their own default category", [c["name"] for c in lina.api("GET", "/api/me/favorite-categories")["categories"]] == ["默认收藏夹", "深夜循环"], lina.api("GET", "/api/me/favorite-categories")["categories"])
+    st, _, _ = lina.request("PATCH", f"/api/me/favorite-categories/{cat1['id']}", body={"name": "偷改"})
+    check("member cannot rename admin's category -> 404", st == 404, f"status={st}")
+    st, _, _ = lina.request("DELETE", f"/api/me/favorite-categories/{cat1['id']}")
+    check("member cannot delete admin's category -> 404", st == 404, f"status={st}")
+    st, _, _ = lina.request("PUT", f"/api/me/favorites/track/{t_mp3['id']}/category", body={"category_id": cat1["id"]})
+    check("member cannot assign admin's category -> 404", st == 404, f"status={st}")
+    st, _, _ = lina.request("PUT", f"/api/me/favorites/album/{albums['Spirited Away']['id']}/category", body={"category_id": lina_cat["id"]})
+    check("member cannot categorize an unfavorited album -> 404", st == 404, f"status={st}")
+    lina.api("PUT", f"/api/me/favorites/track/{t_mp3['id']}/category", body={"category_id": lina_cat["id"]}, expect=204)
+    lina.api("PUT", f"/api/albums/{albums['Spirited Away']['id']}/favorite", expect=204)
+    lina.api("PUT", f"/api/folders/{folder_jay}/favorite", expect=204)
+    lina_ids = lina.api("GET", "/api/me/favorites/ids")
+    admin_ids = admin.api("GET", "/api/me/favorites/ids")
+    check("member album/folder favorites stay isolated", lina_ids["album_ids"] == [albums["Spirited Away"]["id"]] and lina_ids["folder_ids"] == [folder_jay] and admin_ids["album_ids"] == [album_fan] and admin_ids["folder_ids"] == [], (lina_ids, admin_ids))
+    lina_home2 = lina.api("GET", "/api/home")
+    admin_home2 = admin.api("GET", "/api/home")
+    check("member favorites show on member home only",
+          any(a["id"] == albums["Spirited Away"]["id"] for a in lina_home2["favorite_albums"]) and any(f["id"] == folder_jay for f in lina_home2["favorite_folders"])
+          and all(a["id"] != albums["Spirited Away"]["id"] for a in admin_home2["favorite_albums"]) and all(f["id"] != folder_jay for f in admin_home2["favorite_folders"]),
+          ([a["title"] for a in lina_home2["favorite_albums"]], [f["name"] for f in admin_home2["favorite_folders"]]))
 
     lina.api("PATCH", "/api/me", body={"display_name": "莉娜 Lina", "bio": "喜欢爵士与原声。", "avatar_hue": 218})
     lina_prof = lina.api("GET", "/api/me/profile")

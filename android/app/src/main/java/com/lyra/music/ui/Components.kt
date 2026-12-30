@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MusicNote
@@ -208,11 +209,12 @@ fun Avatar(name: String, hue: Int, size: Dp = 56.dp) {
 
 // ------------------------------------------------------------------ pieces
 
+/** Heart toggle: un-favorites immediately, or opens the "收藏到分类" picker for a new favorite. */
 @Composable
-fun HeartButton(trackId: Long, size: Dp = 40.dp) {
+fun HeartButton(trackId: Long, size: Dp = 40.dp, title: String = "") {
     val app = LocalApp.current
     val fav = app.favorites.collectAsStateSafe().value.contains(trackId)
-    IconButton(onClick = { app.toggleFavorite(trackId) }, modifier = Modifier.size(size)) {
+    IconButton(onClick = { app.favoriteTrack(trackId, title) }, modifier = Modifier.size(size)) {
         Icon(
             imageVector = if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = if (fav) "取消收藏" else "收藏",
@@ -235,6 +237,7 @@ fun TrackRow(
     showHeart: Boolean = true,
     active: Boolean = false,
     trailingText: String? = null,
+    onCategorize: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -271,7 +274,17 @@ fun TrackRow(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (showHeart) HeartButton(track.id)
+        if (onCategorize != null) {
+            IconButton(onClick = onCategorize, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Label,
+                    contentDescription = "移动到分类",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        if (showHeart) HeartButton(track.id, title = track.title)
     }
 }
 

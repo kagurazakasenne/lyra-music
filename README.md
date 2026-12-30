@@ -4,7 +4,7 @@
 
 Lyra 是为飞牛 fnOS（以及任何 Linux NAS / 家庭服务器）打造的私有音乐流媒体：一个 **151 MB 的 Docker 容器**（Go + React + SQLite + FFmpeg）加一个 **Android 10+ 原生 App**。它把你的音乐文件夹整理成封面、专辑、歌手和风格，但平时**不会去碰你的机械硬盘**——没有定时扫描、没有文件监听、没有启动预热。
 
-[![Release](https://img.shields.io/badge/release-v1.1.0-E8552F)](https://github.com/kagurazakasenne/lyra-music/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.2.0-E8552F)](https://github.com/kagurazakasenne/lyra-music/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](https://github.com/kagurazakasenne/lyra-music/releases/latest)
@@ -23,8 +23,9 @@ Lyra 是为飞牛 fnOS（以及任何 Linux NAS / 家庭服务器）打造的私
 | --- | --- | --- |
 | 🔇 | **机械盘零打扰** | 音乐放机械盘、程序放固态盘。除了你亲手点「扫描」和第一次点播某首歌，它不会叫醒机械盘；听过的歌自动缓存在固态盘，下载到手机的歌连 NAS 都不访问 |
 | 🗂 | **像群晖 Music 一样翻文件夹** | 多级目录自动成树，文件夹里的图片自动成为封面并向上继承，整个文件夹（含子目录）一键顺序 / 随机播放 |
+| ❤️ | **收藏时直接选分类，整张专辑 / 整个文件夹一键收藏** | 点红心或收藏整张专辑 / 文件夹时弹出「收藏到分类」，选好即归类，不选就进自带的「默认收藏夹」；可自建分类（如「深夜循环」「华语」），首页用一条紧凑的横向卡片展示收藏的专辑与文件夹，不占地方 |
 | 🎧 | **什么格式都能放** | MP3 / FLAC / M4A / OGG / Opus / WAV 直接流式播放；ALAC、APE、WMA、AIFF、DSD 等首次播放自动转码并缓存，之后秒开 |
-| 📱 | **原生 Android App** | Kotlin + Jetpack Compose，支持 Android 10 及以上；后台播放、通知栏控制、LRC 同步歌词、加密离线下载、在手机上管理音乐库与缓存 |
+| 📱 | **原生 Android App** | Kotlin + Jetpack Compose，支持 Android 10 及以上；后台播放、通知栏控制、LRC 同步歌词、加密离线下载、收藏分类与整张专辑 / 文件夹收藏、在手机上管理音乐库与缓存 |
 | 🔐 | **认真对待安全** | Argon2id 密码哈希、HTTPS 自签证书 + 证书指纹固定、离线歌曲 AES-256-CTR 加密、密钥存 Android Keystore |
 | 🪶 | **轻得不像话** | 镜像 151 MB，空闲内存约 18 MiB，空闲 CPU ≈ 0.01%，无 CGO、无外部数据库、非 root 只读根文件系统 |
 
@@ -104,11 +105,11 @@ iostat -x 1 /dev/sda
 
 ### 2. 导入镜像
 
-到 [Releases](https://github.com/kagurazakasenne/lyra-music/releases/latest) 下载 `lyra-1.1.0-amd64.tar.gz`：
+到 [Releases](https://github.com/kagurazakasenne/lyra-music/releases/latest) 下载 `lyra-1.2.0-amd64.tar.gz`：
 
 ```bash
-docker load -i lyra-1.1.0-amd64.tar.gz
-docker images | grep lyra        # 应看到 lyra:1.1.0
+docker load -i lyra-1.2.0-amd64.tar.gz
+docker images | grep lyra        # 应看到 lyra:1.2.0
 ```
 
 也可以在飞牛网页端 **Docker → 镜像 → 导入**。想从源码构建则直接执行 `docker compose up -d --build`。
@@ -139,7 +140,7 @@ docker compose -f docker-compose.yml up -d
 
 ## 📱 Android App
 
-安装包在 [Releases](https://github.com/kagurazakasenne/lyra-music/releases/latest)（`lyra-1.1.0-android.apk`，约 4.6 MB，已签名，支持 Android 10+）。
+安装包在 [Releases](https://github.com/kagurazakasenne/lyra-music/releases/latest)（`lyra-1.2.0-android.apk`，约 4.6 MB，已签名，支持 Android 10+）。
 
 **登录**
 
@@ -149,7 +150,8 @@ docker compose -f docker-compose.yml up -d
 
 **功能**
 
-* **浏览**：首页（问候、统计、漫游、最近播放、收藏、最近专辑）、资料库（歌曲 / 专辑 / 歌手 / 风格 / 文件夹）、搜索。
+* **浏览**：首页（问候、统计、漫游、收藏的专辑与文件夹紧凑横条、最近播放、我的收藏、最近专辑）、资料库（歌曲 / 专辑 / 歌手 / 风格 / 文件夹）、搜索。
+* **收藏**：点红心、专辑页「收藏整张专辑」、文件夹页「收藏整个文件夹」时弹出「收藏到分类」，选一个收藏夹即完成（不选就进「默认收藏夹」）；「我的 › 我的收藏」里按分类（全部 / 默认收藏夹 / 自建分类）筛选，新建、重命名、删除分类，歌曲 / 专辑 / 文件夹都可一键「移动到分类」。
 * **播放**：迷你播放条 + 全屏正在播放（大封面、拖动进度、随机 / 循环 / 单曲循环、LRC 同步歌词、歌曲信息含当前音源与 NAS 存储位置、播放队列）；Media3 前台服务，后台 / 锁屏继续播放，通知栏可控。
 * **离线下载**：播放页下载单曲，专辑 / 文件夹页下载整张 / 整个文件夹，「我的 › 离线下载」里一键下载收藏 / 最近播放；已下载歌曲自动优先本地播放。
 * **设置**：「我的 › 音乐库与缓存设置」——管理员可增删音乐库目录并扫描，所有人可开关热缓存、调容量、看用量、触发预取；另有「仅 Wi-Fi 下载」与浅色 / 深色 / 跟随系统主题。
@@ -183,6 +185,18 @@ docker compose -f docker-compose.yml up -d
 
 ---
 
+## ❤️ 收藏夹与分类
+
+* **三种收藏**：歌曲（列表 / 播放页的红心）、整张专辑（专辑页「收藏整张专辑」）、整个文件夹（文件夹页「收藏整个文件夹」，音乐库根目录除外）。
+* **收藏即归类**：点红心或收藏整张专辑 / 文件夹时会弹出「收藏到分类」，列出「默认收藏夹」和你的自建分类——点哪一项就收藏进哪一项（服务端一次请求同时完成收藏和归类）；也可以在弹窗里输入名称「新建并收藏」。不选分类（点底部「收藏到默认收藏夹」、按 Esc 或直接关闭弹窗）就放进默认收藏夹。
+* **默认收藏夹**：每个账号自带一个「默认收藏夹」，所有没指定分类的收藏都归它管；它不能重命名或删除，所有客户端都把它排在分类列表第一位（接口里 `id = 0`、`is_default = true`）。
+* **个人分类**：在「我的主页」（网页左下角头像 / App 底部「我的」）也可新建分类（每人最多 50 个，名称 1–24 个字符，不区分大小写去重，不能与默认收藏夹同名），可随时重命名、删除；删除分类不会删掉收藏，里面的内容只会回到「默认收藏夹」。
+* **再整理**：每首歌 / 专辑 / 文件夹右侧的「移动到分类…」（App 为标签按钮）可随时改分类或移回默认收藏夹；只收藏了其中几首歌的专辑也能直接归入分类，会自动升级为整张专辑收藏。
+* **首页展示**：网页与 App 首页用一条紧凑的横向卡片条展示收藏的专辑与文件夹（封面 + 名称 + 歌手 / 歌曲数 + 类型角标），点一下直接进入详情页；完整列表与分类管理在「我的主页 › 我的收藏」，收藏的专辑 / 文件夹卡片下方会标出所属收藏夹。
+* **数据隔离**：分类与收藏按账号隔离，管理员与成员互不可见；升级后旧数据库自动迁移，原有收藏（以及未分类项）自动归入默认收藏夹。
+
+---
+
 ## ⚙️ 配置项
 
 | 环境变量 | 默认值 | 说明 |
@@ -201,7 +215,7 @@ docker compose -f docker-compose.yml up -d
 | `TRUST_PROXY` | `false` | 位于反向代理之后时设为 `true` |
 | `ARGON_MEMORY_MIB` / `ARGON_TIME` / `ARGON_THREADS` | `64` / `3` / `4` | Argon2id 参数（OWASP 推荐档） |
 | `GOMEMLIMIT` | `128MiB` | Go 运行时软内存上限 |
-| `LYRA_VERSION` | `1.1.0` | 版本号（显示在 `/api/health`） |
+| `LYRA_VERSION` | `1.2.0` | 版本号（显示在 `/api/health`） |
 
 ---
 
@@ -214,9 +228,9 @@ docker compose -f docker-compose.yml up -d
 | 镜像体积 | **151 MB**（压缩后 56.5 MB，其中 FFmpeg 约 70 MB） |
 | 空闲内存 | **18–20 MiB**，空闲 CPU ≈ 0.01% |
 | 扫描 10 首（含 ffprobe、封面提取压缩） | ≈ 0.8 s |
-| 后端端到端测试 | **245 项全部通过**（多音乐库、TLS、热缓存与预取等） |
+| 后端端到端测试 | **300 项全部通过**（多音乐库、TLS、热缓存与预取、默认收藏夹 / 收藏即归类 / 分类管理与整专辑 / 文件夹收藏等） |
 | 后端单元测试 / `go vet` | 全部通过 |
-| Android 单元测试 | **9 / 9 通过**（AES-CTR 定位、LRC 解析、地址解析、指纹计算） |
+| Android 单元测试 | **16 / 16 通过**（AES-CTR 定位、LRC 解析、地址解析、指纹计算、收藏分类校验、默认收藏夹与序列化） |
 | Android Lint | **0 error** |
 | 发布 APK | **4.6 MB**（R8 压缩 + 资源裁剪，v2 签名校验通过） |
 
@@ -246,12 +260,12 @@ cd web && npm install && npm run dev
 
 ```bash
 go vet ./... && go test ./...          # 后端单元测试
-sudo bash scripts/e2e.sh               # 端到端测试：现场生成样本库 + 生产级加固参数启动容器 + 245 项断言
+sudo bash scripts/e2e.sh               # 端到端测试：现场生成样本库 + 生产级加固参数启动容器 + 300 项断言
 
 cd android                             # Android：JDK 21 + SDK 35（platforms;android-35、build-tools;35.0.0）
 echo "sdk.dir=/你的/Android/Sdk" > local.properties
 ./gradlew :app:assembleDebug           # 调试包（applicationId 带 .debug 后缀）
-./gradlew :app:testDebugUnitTest       # 9 项单元测试
+./gradlew :app:testDebugUnitTest       # 16 项单元测试
 ./gradlew :app:lintDebug               # Android Lint
 ```
 
@@ -270,7 +284,7 @@ echo "sdk.dir=/你的/Android/Sdk" > local.properties
 │   └── web/                  嵌入的前端静态资源
 ├── web/                      React 19 + TypeScript + Vite 前端
 ├── android/                  Kotlin + Jetpack Compose（core / player / ui）
-├── scripts/                  e2e.sh + e2e.py（245 项端到端断言）
+├── scripts/                  e2e.sh + e2e.py（300 项端到端断言）
 ├── docs/                     使用说明 PDF、manual.html、界面截图
 ├── Dockerfile                node → go → alpine 三阶段构建
 └── docker-compose.yml        飞牛 fnOS 部署文件
@@ -323,7 +337,7 @@ A：这些格式浏览器与手机无法直接解码，首次播放会调用 FFm
 
 ## 📄 文档与许可
 
-* [docs/Lyra-使用说明.pdf](docs/Lyra-使用说明.pdf) — 11 页图文使用说明（界面导览、手机 App、机械盘休眠验证、安全、速查卡）
+* [docs/Lyra-使用说明.pdf](docs/Lyra-使用说明.pdf) — 12 页图文使用说明（界面导览、手机 App、机械盘休眠验证、安全、速查卡）
 * 源码：[github.com/kagurazakasenne/lyra-music](https://github.com/kagurazakasenne/lyra-music) · 问题与建议：欢迎提 Issue
 * 使用 [MIT License](LICENSE) 开源
 

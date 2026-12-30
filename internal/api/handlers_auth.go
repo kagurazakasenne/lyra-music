@@ -197,8 +197,19 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request, u model.U
 		writeError(w, http.StatusInternalServerError, "无法读取收藏")
 		return
 	}
+	folders, err := s.db.ListFavoriteFolders(ctx, u.ID, 0)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
+	categories, err := s.db.ListFavoriteCategories(ctx, u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": fresh, "stats": stats, "tracks": tracks, "albums": albums, "artists": artists,
+		"folders": folders, "favorite_categories": categories,
 	})
 }
 
@@ -208,7 +219,17 @@ func (s *Server) handleFavoriteIDs(w http.ResponseWriter, r *http.Request, u mod
 		writeError(w, http.StatusInternalServerError, "无法读取收藏")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ids": ids})
+	albumIDs, err := s.db.FavoriteAlbumIDs(r.Context(), u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
+	folderIDs, err := s.db.FavoriteFolderIDs(r.Context(), u.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "无法读取收藏")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ids": ids, "album_ids": albumIDs, "folder_ids": folderIDs})
 }
 
 func (s *Server) handleRecordPlay(w http.ResponseWriter, r *http.Request, u model.User) {

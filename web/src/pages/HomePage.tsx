@@ -219,9 +219,19 @@ export function HomePage() {
 
   if (!data) return null;
 
-  const { stats, scan, recent, favorites, recent_albums: recentAlbums } = data;
+  const { stats, scan, recent, favorites, favorite_albums: favAlbums, favorite_folders: favFolders, recent_albums: recentAlbums } = data;
   const admin = user?.role === 'admin';
   const empty = stats.tracks === 0;
+  const favCollections = [
+    ...favAlbums.map((a) => ({
+      key: `album-${a.id}`, to: `/albums/${a.id}`, kind: 'album' as const,
+      title: a.title, sub: `${a.album_artist} · ${a.track_count} 首`, cover: a.cover_url, seed: `${a.title}-${a.album_artist}`,
+    })),
+    ...favFolders.map((f) => ({
+      key: `folder-${f.id}`, to: `/folders/${f.id}`, kind: 'folder' as const,
+      title: f.name, sub: `文件夹 · ${f.total_count} 首`, cover: f.cover_url, seed: f.path || f.name,
+    })),
+  ];
   const stack = [
     ...recentAlbums.map((a) => ({ src: a.cover_url, seed: `${a.title}-${a.album_artist}`, title: a.title })),
     ...recent.map((t) => ({ src: t.cover_url, seed: `${t.album}-${t.artist}`, title: t.title })),
@@ -299,6 +309,32 @@ export function HomePage() {
               ))}
             </div>
           </section>
+
+          {favCollections.length > 0 && (
+            <section className="home-section home-section--fav-strip">
+              <SectionHeader
+                title="收藏的专辑与文件夹"
+                subtitle="整张收藏，一点即听"
+                action={<Link to="/me" className="text-link">管理收藏 <ArrowRight size={15} /></Link>}
+              />
+              <div className="h-scroll fav-strip" role="list" aria-label="收藏的专辑与文件夹">
+                {favCollections.map((item) => (
+                  <Link key={item.key} to={item.to} className={`fav-mini fav-mini--${item.kind}`} role="listitem" title={item.title}>
+                    <span className="fav-mini__art">
+                      <Artwork src={item.cover} seed={item.seed} rounded="md" size="fill" />
+                      <span className="fav-mini__kind" aria-hidden="true">
+                        {item.kind === 'folder' ? <FolderOpen size={10} /> : <Disc3 size={10} />}
+                      </span>
+                    </span>
+                    <span className="fav-mini__meta">
+                      <span className="fav-mini__title">{item.title}</span>
+                      <span className="fav-mini__sub">{item.sub}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {recent.length > 0 && (
             <section className="home-section">

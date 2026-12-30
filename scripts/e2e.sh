@@ -5,12 +5,12 @@
 # Usage (from the project root):
 #   sudo bash scripts/e2e.sh
 # Environment:
-#   IMAGE=lyra:1.1.0  PORT=18686  TLSPORT=18443  WORK=/tmp/lyra-e2e  KEEP=1 (keep container)  BIND=0.0.0.0 (expose)
+#   IMAGE=lyra:1.2.0  PORT=18686  TLSPORT=18443  WORK=/tmp/lyra-e2e  KEEP=1 (keep container)  BIND=0.0.0.0 (expose)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-/tmp/lyra-e2e}"
-IMAGE="${IMAGE:-lyra:1.1.0}"
+IMAGE="${IMAGE:-lyra:1.2.0}"
 PORT="${PORT:-18686}"
 TLSPORT="${TLSPORT:-18443}"
 NAME="${NAME:-lyra-e2e}"

@@ -139,6 +139,10 @@ private fun LoggedInRoot(app: AppContainer, user: User) {
         if (showPlayer) showPlayer = false else stack.removeAt(stack.lastIndex)
     }
 
+    // Global "收藏到分类" picker: any heart / favorite button in the app opens it.
+    val pendingFavorite by app.pendingFavorite.collectAsStateSafe()
+    val favoriteCategories by app.favoriteCategories.collectAsStateSafe()
+
     val player = app.currentPlayer
     val playerFlow = remember(player) { player?.state ?: MutableStateFlow(PlayerUiState()) }
     val playerState by playerFlow.collectAsStateSafe()
@@ -209,6 +213,8 @@ private fun LoggedInRoot(app: AppContainer, user: User) {
                         app = app,
                         user = user,
                         onOpenAlbum = { push(Dest.AlbumPage(it.id)) },
+                        onOpenFolder = { push(Dest.FolderPage(it.id)) },
+                        onOpenMe = { switchTab(Dest.Me) },
                         onOpenLibrary = { switchTab(Dest.Library) },
                     )
                     Dest.Library -> LibraryScreen(
@@ -231,6 +237,9 @@ private fun LoggedInRoot(app: AppContainer, user: User) {
                         user = user,
                         onOpenDownloads = { push(Dest.Downloads) },
                         onOpenSettings = { push(Dest.Settings) },
+                        onOpenAlbum = { push(Dest.AlbumPage(it.id)) },
+                        onOpenFolder = { push(Dest.FolderPage(it.id)) },
+                        onOpenArtist = { push(Dest.ArtistPage(it.id)) },
                     )
                     is Dest.AlbumPage -> DetailScaffold("专辑", onBack = ::pop) { AlbumDetailScreen(app, current.id) }
                     is Dest.ArtistPage -> DetailScaffold("歌手", onBack = ::pop) { ArtistDetailScreen(app, current.id) { push(Dest.AlbumPage(it.id)) } }
@@ -248,6 +257,16 @@ private fun LoggedInRoot(app: AppContainer, user: User) {
             exit = slideOutVertically(targetOffsetY = { it }),
         ) {
             NowPlayingScreen(app, onClose = { showPlayer = false })
+        }
+
+        pendingFavorite?.let { pick ->
+            FavoritePickerDialog(
+                pick = pick,
+                categories = favoriteCategories,
+                onDismiss = { app.dismissFavoritePicker() },
+                onPick = { catId -> app.confirmFavorite(catId) },
+                onCreate = { name -> app.createCategory(name) },
+            )
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +80,8 @@ fun FolderBody(
     val children = detail.children
     val tracks = detail.tracks
     var busy by remember { mutableStateOf(false) }
+    val favoriteFolders by app.favoriteFolders.collectAsStateSafe()
+    val isFavorite = folder.id in favoriteFolders
 
     fun fetchFolderTracks(shuffle: Boolean, download: Boolean) {
         if (busy) return
@@ -131,11 +136,31 @@ fun FolderBody(
                     onShuffle = { fetchFolderTracks(shuffle = true, download = false) },
                     modifier = Modifier.padding(horizontal = 0.dp),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { fetchFolderTracks(shuffle = false, download = true) }, enabled = !busy) {
                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("离线下载整个文件夹")
+                    }
+                    if (!root) {
+                        TextButton(onClick = {
+                            if (isFavorite) {
+                                app.toggleFolderFavorite(folder.id)
+                                app.toast("已取消收藏文件夹")
+                            } else {
+                                // Opens the "收藏到分类" picker; the toast names the chosen folder.
+                                app.favoriteFolder(folder.id, folder.name)
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (isFavorite) Accent else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isFavorite) "已收藏文件夹" else "收藏整个文件夹")
+                        }
                     }
                 }
             }
@@ -228,6 +253,8 @@ fun AlbumDetailScreen(app: AppContainer, albumId: Long) {
         is LoadState.Ok -> {
             val album = s.data.album
             val tracks = s.data.tracks
+            val favoriteAlbums by app.favoriteAlbums.collectAsStateSafe()
+            val isFavorite = album.id in favoriteAlbums
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
                 item {
                     DetailHero(
@@ -248,7 +275,25 @@ fun AlbumDetailScreen(app: AppContainer, albumId: Long) {
                     )
                 }
                 item {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            if (isFavorite) {
+                                app.toggleAlbumFavorite(album.id)
+                                app.toast("已取消收藏专辑")
+                            } else {
+                                // Opens the "收藏到分类" picker; the toast names the chosen folder.
+                                app.favoriteAlbum(album.id, album.title)
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (isFavorite) Accent else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isFavorite) "已收藏专辑" else "收藏整张专辑")
+                        }
                         TextButton(onClick = { app.download(tracks) }, enabled = tracks.isNotEmpty()) {
                             Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))

@@ -166,7 +166,7 @@ fun NowPlayingScreen(app: AppContainer, onClose: () -> Unit) {
                     )
                 }
                 if (trackId > 0) {
-                    HeartButton(trackId, size = 44.dp)
+                    HeartButton(trackId, size = 44.dp, title = state.title)
                     val isOffline = offlineItems.containsKey(trackId)
                     val downloading = progress[trackId]
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {

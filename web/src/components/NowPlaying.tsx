@@ -26,7 +26,7 @@ interface NowPlayingProps {
 
 export function NowPlaying({ open, tab, onTabChange, onClose }: NowPlayingProps) {
   const player = usePlayer();
-  const { isFavorite, toggleFavorite } = useFavorites();
+  const { isFavorite, favoriteTrack } = useFavorites();
   const reduce = useReducedMotion();
   const current = player.current;
   const { detail, loading: detailLoading, error: detailError } = useTrackDetail(open ? current?.id : null);
@@ -115,7 +115,7 @@ export function NowPlaying({ open, tab, onTabChange, onClose }: NowPlayingProps)
                 <button
                   type="button"
                   className={`icon-btn np-heart ${fav ? 'is-fav' : ''}`}
-                  onClick={() => void toggleFavorite(current)}
+                  onClick={() => favoriteTrack(current)}
                   aria-label={fav ? '取消收藏' : '收藏'}
                   aria-pressed={fav}
                 >

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Disc3, Maximize2 } from 'lucide-react';
+import { Disc3, Heart, Maximize2 } from 'lucide-react';
 import { api } from '../api';
 import type { AlbumDetail } from '../types';
 import { usePlayer } from '../context/PlayerContext';
+import { useFavorites } from '../context/FavoritesContext';
+import { useToast } from '../context/ToastContext';
 import { Artwork } from '../components/Artwork';
 import { PlayActions } from '../components/PlayActions';
 import { TrackTable } from '../components/TrackTable';
@@ -15,10 +17,13 @@ import { formatTotalDuration } from '../lib/format';
 export function AlbumPage() {
   const { id } = useParams();
   const player = usePlayer();
+  const { isAlbumFavorite, favoriteAlbum, toggleAlbumFavorite } = useFavorites();
+  const { success } = useToast();
   const [data, setData] = useState<AlbumDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [favBusy, setFavBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +66,23 @@ export function AlbumPage() {
   }
 
   const { album, tracks } = data;
+  const fav = isAlbumFavorite(album.id);
+
+  const toggleFav = async () => {
+    if (favBusy) return;
+    if (!fav) {
+      // Hearting opens the category picker; the toast comes from the picker once filed.
+      favoriteAlbum(album);
+      return;
+    }
+    setFavBusy(true);
+    try {
+      const ok = await toggleAlbumFavorite(album);
+      if (ok) success('已取消收藏专辑');
+    } finally {
+      setFavBusy(false);
+    }
+  };
 
   return (
     <div className="page album-page">
@@ -78,12 +100,25 @@ export function AlbumPage() {
           <p className="detail-meta">
             {[album.year || null, album.genre || null, `${album.track_count} 首`, formatTotalDuration(album.duration_ms)].filter(Boolean).join(' · ')}
           </p>
-          <PlayActions
-            size="lg"
-            onOrder={() => player.playCollection(tracks, 0, { shuffle: false, label: `专辑 · ${album.title}` })}
-            onShuffle={() => player.playCollection(tracks, 0, { shuffle: true, label: `专辑 · ${album.title}` })}
-            disabled={tracks.length === 0}
-          />
+          <div className="detail-actions">
+            <PlayActions
+              size="lg"
+              onOrder={() => player.playCollection(tracks, 0, { shuffle: false, label: `专辑 · ${album.title}` })}
+              onShuffle={() => player.playCollection(tracks, 0, { shuffle: true, label: `专辑 · ${album.title}` })}
+              disabled={tracks.length === 0}
+            />
+            <button
+              type="button"
+              className={`btn btn--secondary btn--lg fav-toggle ${fav ? 'is-active' : ''}`}
+              aria-pressed={fav}
+              disabled={favBusy}
+              onClick={() => void toggleFav()}
+              title={fav ? '取消收藏整张专辑' : '收藏整张专辑'}
+            >
+              <Heart size={18} fill={fav ? 'currentColor' : 'none'} />
+              {fav ? '已收藏专辑' : '收藏整张专辑'}
+            </button>
+          </div>
         </div>
       </section>
 

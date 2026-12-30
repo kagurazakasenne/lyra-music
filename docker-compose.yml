@@ -1,7 +1,7 @@
 # Lyra · 飞牛 fnOS 部署文件
 #
 # 使用方式（飞牛「Docker → Compose」新建项目，或 SSH 到 NAS 执行）：
-#   1. 导入镜像：docker load -i lyra-1.1.0-amd64.tar.gz   （或直接 docker compose up -d --build 现场构建）
+#   1. 导入镜像：docker load -i lyra-1.2.0-amd64.tar.gz   （或直接 docker compose up -d --build 现场构建）
 #   2. 把 /vol1/1000/音乐 改成你 NAS 上真实的音乐文件夹（保持 :ro 只读挂载）
 #   3. 把 /vol1/1000/docker/lyra/data 指向固态盘上的数据目录
 #   4. docker compose up -d
@@ -18,11 +18,11 @@
 
 services:
   lyra:
-    image: lyra:1.1.0
+    image: lyra:1.2.0
     build:
       context: .
       args:
-        VERSION: "1.1.0"
+        VERSION: "1.2.0"
     container_name: lyra
     restart: unless-stopped
 
@@ -41,7 +41,7 @@ services:
 
     environment:
       TZ: Asia/Shanghai
-      LYRA_VERSION: "1.1.0"
+      LYRA_VERSION: "1.2.0"
       # 封面缓存边长（像素）
       COVER_SIZE: "640"
       # 转码缓存上限（MB），超出后按最久未使用自动清理
